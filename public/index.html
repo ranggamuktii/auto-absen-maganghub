@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4f6fa">
+<meta name="theme-color" content="#0c0d10">
 <link rel="icon" href="maganghub-logo.png" type="image/png"><link rel="apple-touch-icon" href="maganghub-logo.png">
-<script>try { var t = localStorage.getItem('agenda.theme'); if (t === 'night' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'night'; } catch {}</script>
+<script>try { var t = localStorage.getItem('agenda.theme'); if (t !== 'light') document.documentElement.dataset.theme = 'night'; } catch {}</script>
 <title>Auto Absen MagangHub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Auto Absen MagangHub — mobile first, datar (tanpa bayangan). Aksen biru mengikuti logo MagangHub. */
-:root{color-scheme:light;--bg:#f4f6fa;--s1:#fff;--s2:#eef2f8;--ln:#e1e7f0;--ln2:#c8d2e2;--ink:#0f1a2b;--mut:#5a6881;--pr:#0b63ea;--pt:#0b63ea;--prh:#0852c4;--prb:rgba(11,99,234,.1);--onp:#fff;--g:#0b8a5e;--gb:rgba(11,138,94,.11);--w:#a85a07;--wb:rgba(217,119,6,.13);--e:#d12b1f;--eb:rgba(209,43,31,.1);--seg:#fff;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--m:ui-monospace,Consolas,monospace;--r:14px;--bn:cubic-bezier(.34,1.3,.64,1)}
+:root{color-scheme:light;--bg:#f6f7f9;--s1:#fff;--s2:#f1f3f6;--ln:#e5e8ee;--ln2:#d3d8e1;--ink:#111827;--mut:#667085;--pr:#2563eb;--pt:#1d4ed8;--prh:#1d4ed8;--prb:rgba(37,99,235,.09);--onp:#fff;--g:#05875f;--gb:rgba(5,135,95,.1);--w:#b45309;--wb:rgba(217,119,6,.12);--e:#d92d20;--eb:rgba(217,45,32,.09);--seg:#fff;--f:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--m:ui-monospace,Consolas,monospace;--r:14px;--bn:cubic-bezier(.34,1.3,.64,1)}
 :root[data-theme="night"]{color-scheme:dark;--bg:#0c0d10;--s1:#15171c;--s2:#1c1f26;--ln:#262a33;--ln2:#363b47;--ink:#ecedf0;--mut:#9aa0ae;--pr:#3b82f6;--prh:#5b97f8;--pt:#7db1ff;--prb:rgba(59,130,246,.16);--onp:#fff;--g:#4ade99;--gb:rgba(74,222,153,.12);--w:#f5b942;--wb:rgba(245,185,66,.12);--e:#ff8a80;--eb:rgba(255,138,128,.12);--seg:#262a33}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -119,32 +119,34 @@ textarea{resize:vertical;min-height:80px}
 .main{gap:36px}
 
 /* Status utama */
-.hero{display:grid;gap:18px;position:relative;overflow:hidden;padding:20px;border-radius:20px;border-color:var(--ln2)}
-.hero[data-s=ok]{border-color:var(--g)}
-.hero[data-s=warn]{border-color:var(--w)}
-.hero[data-s=err]{border-color:var(--e)}
+.hero{display:grid;gap:16px;position:relative;overflow:hidden;padding:18px;border-radius:20px}
 .hh{display:flex;align-items:flex-start;justify-content:space-between}
 .hh .ib{margin:-6px -6px 0 0}
 .date{margin:0;color:var(--mut);font-size:.85rem;font-weight:600}
-.clk{margin-top:2px;font:800 1.6rem/1.1 var(--f);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.clk{margin-top:2px;font:800 2rem/1.1 var(--f);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .clk i{font-style:normal;font-weight:600;color:var(--mut)}
 .clk span{margin-left:8px;font-size:.72rem;font-weight:700;color:var(--mut)}
-.st{display:flex;align-items:center;gap:16px}
-.bd{--k:var(--mut);position:relative;display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:50%;background:var(--s2);color:var(--mut)}
-.bd .ic{display:none;width:32px;height:32px;stroke-width:2.6}
+.st{--k:var(--mut);--kb:var(--s2);display:flex;align-items:center;gap:14px;padding:14px;border-radius:14px;background:var(--kb)}
+.hero[data-s=ok] .st{--k:var(--g);--kb:var(--gb)}
+.hero[data-s=warn] .st{--k:var(--w);--kb:var(--wb)}
+.hero[data-s=err] .st{--k:var(--e);--kb:var(--eb)}
+.bd{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--k);color:var(--s1)}
+.hero[data-s=""] .bd{background:none;color:var(--mut)}
+.bd .ic{display:none;width:22px;height:22px;stroke-width:2.6}
 .hero[data-s=""] .il{display:block;animation:sp 1s linear infinite}
 .hero[data-s=ok] .io,.hero[data-s=warn] .iw,.hero[data-s=err] .ie{display:block}
-.hero[data-s=ok] .bd{--k:var(--g);background:var(--g);color:var(--bg);animation:pop .4s var(--bn)}
-.hero[data-s=warn] .bd{--k:var(--w);background:var(--w);color:var(--bg)}
-.hero[data-s=err] .bd{--k:var(--e);background:var(--e);color:var(--bg);animation:shake .5s}
+.hero[data-s=ok] .bd{animation:pop .4s var(--bn)}
+.hero[data-s=err] .bd{animation:shake .5s}
 .rg{display:none}
-.hero h1{font-size:1.45rem;font-weight:800;line-height:1.15;letter-spacing:-.03em;text-wrap:balance}
-.hero .st p{margin:4px 0 0;color:var(--mut);font-size:.9rem}
-.meta{list-style:none;margin:0;padding:0}
-.meta li{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--ln)}
-.meta li:last-child{padding-bottom:0}
-.meta .tile{background:var(--s2);color:var(--mut)}
-.meta b{display:block;font-weight:600;font-size:.92rem;overflow-wrap:anywhere}
+.hero h1{font-size:1.05rem;font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--k)}
+.hero[data-s=""] h1{color:var(--ink)}
+.hero .st p{margin:2px 0 0;color:var(--ink);opacity:.75;font-size:.86rem}
+.meta{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.meta li{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;border:1px solid var(--ln);border-radius:14px;min-width:0}
+.meta .tile{width:32px;height:32px;border-radius:10px;background:var(--s2);color:var(--mut)}
+.meta .tile .ic{width:16px;height:16px}
+.meta li>div{min-width:0;width:100%}
+.meta b{display:block;font-weight:700;font-size:.88rem;line-height:1.35;overflow-wrap:anywhere}
 .meta small{margin-bottom:1px}
 #run:disabled{opacity:1;background:var(--s2);color:var(--mut);border-color:var(--ln)}
 .cf{position:absolute;left:50%;top:30%;width:8px;height:8px;border-radius:2px;background:var(--c);animation:cf 1.1s var(--d) ease-out forwards;pointer-events:none}
@@ -198,17 +200,13 @@ textarea{resize:vertical;min-height:80px}
 .list:empty{display:none}
 
 /* Eksekusi bot */
-.bot-item{display:flex;align-items:flex-start;gap:12px;padding:14px}
-.bot-dot{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%}
-.bot-dot.ok{background:var(--gb);color:var(--g)}
-.bot-dot.w{background:var(--wb);color:var(--w)}
-.bot-dot.e{background:var(--eb);color:var(--e)}
-.bot-dot .ic{width:16px;height:16px}
+.bot-item{display:flex;align-items:flex-start;gap:14px;padding:14px}
 .bot-content{flex:1;min-width:0}
-.bot-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.bot-title{font-size:.92rem;font-weight:600;line-height:1.35;word-break:break-word}
-.bot-time{display:block;margin-top:2px;font-size:.75rem;font-family:var(--m);color:var(--mut)}
-.bot-detail{margin-top:8px;font-size:.78rem;color:var(--mut);white-space:pre-wrap;word-break:break-word;background:var(--s2);padding:8px 12px;border-radius:10px}
+.bot-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.bot-title{font-size:.92rem;font-weight:600;line-height:1.4;word-break:break-word}
+.bot-time{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.8rem;color:var(--mut)}
+.bot-time .ic{width:14px;height:14px}
+.bot-detail{margin-top:8px;font-size:.8rem;color:var(--mut);white-space:pre-wrap;word-break:break-word;background:var(--s2);padding:8px 12px;border-radius:10px}
 .k-badge{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
 .k-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .k-badge.ok{background:var(--gb);color:var(--g)}
@@ -278,10 +276,15 @@ dialog footer{display:flex;flex-direction:column-reverse;gap:8px;margin-top:20px
 .tour{position:fixed;inset:0;z-index:60}
 .tour-dim{position:absolute;inset:0;background:rgba(0,0,0,.7)}
 .tour-ring{position:absolute;border:2px solid var(--pr);border-radius:14px;pointer-events:none;transition:left .25s,top .25s,width .25s,height .25s}
-.tour-card{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;padding:18px;background:var(--s1);border:1px solid var(--ln2);border-radius:20px}
-.tour-card.mid{bottom:auto;top:50%;transform:translateY(-50%);text-align:center;padding:28px 22px 22px}
+.tour-card{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;padding:18px;background:var(--s1);border:1px solid var(--ln2);border-radius:18px;transition:top .25s,bottom .25s}
+.tour-card.anchored{bottom:auto}
+.tour-card::before{content:"";position:absolute;left:var(--ax,32px);width:14px;height:14px;background:var(--s1);border:1px solid var(--ln2);transform:rotate(45deg);display:none}
+.tour-card.below::before{display:block;top:-8px;border-right:0;border-bottom:0}
+.tour-card.above::before{display:block;bottom:-8px;border-left:0;border-top:0}
+.tour-card.mid{top:0;bottom:0;left:0;right:0;margin:auto;width:calc(100% - 40px);max-width:360px;height:fit-content;text-align:center;padding:28px 22px 22px}
+.tour-card.mid::before{display:none}
 .tour-card.mid .tour-ico{margin:0 auto 14px;width:64px;height:64px;border-radius:16px}
-.tour-ico{width:44px;height:44px;margin-bottom:12px;border-radius:12px}
+.tour-ico{width:40px;height:40px;margin-bottom:10px;border-radius:12px}
 .tour-card.mid .tour-step,.tour-card.mid .tour-dots{display:none}
 .tour-step{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-size:12px;font-weight:700;color:var(--pt);letter-spacing:.04em;text-transform:uppercase}
 .tour-card h3{font-size:1.15rem;margin-bottom:6px;letter-spacing:-.02em}
@@ -323,7 +326,7 @@ dialog footer{flex-direction:row;justify-content:flex-end}
 .studio{padding-bottom:28px}
 .lb-actions{display:flex}
 .lb-actions .btn{flex:none}
-.tour-card{left:auto;right:24px;bottom:24px;margin:0}
+.tour-card:not(.mid):not(.anchored){left:auto;right:24px;bottom:24px;margin:0}
 }
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 .rv{transition:opacity .4s ease,transform .5s ease}
@@ -399,7 +402,7 @@ dialog footer{flex-direction:row;justify-content:flex-end}
 <div class="bd"><svg class="rg" viewBox="0 0 100 100" aria-hidden="true"><circle class="rt" cx="50" cy="50" r="47"/><circle class="rf" cx="50" cy="50" r="47" pathLength="1"/></svg><svg class="ic il"><use href="#i-loader"/></svg><svg class="ic io" viewBox="0 0 24 24"><path pathLength="1" d="m6.5 12.5 3.8 3.8 7.2-8.3"/></svg><svg class="ic iw" viewBox="0 0 24 24"><path d="M12 6.5V12l3.6 2.2"/></svg><svg class="ic ie" viewBox="0 0 24 24"><path d="M12 7v6.2M12 16.8v.1"/></svg></div>
 <div aria-live="polite"><h1 id="ht">Memeriksa status…</h1><p id="hd"></p></div>
 </div>
-<div>
+<div id="runbox">
 <button class="btn pri big" id="run"><svg class="ic"><use href="#i-send"/></svg>Absen sekarang</button>
 </div>
 <ul class="meta">
@@ -485,7 +488,7 @@ const themeButtons=$$('.tsw');
 function showTheme(){
   const night=document.documentElement.dataset.theme==='night';
   themeButtons.forEach(b=>b.setAttribute('aria-checked',String(night)));
-  document.querySelector('meta[name="theme-color"]').content=night?'#0c0d10':'#f4f6fa';
+  document.querySelector('meta[name="theme-color"]').content=night?'#0c0d10':'#f6f7f9';
 }
 themeButtons.forEach(b=>b.onclick=()=>{
   const theme=document.documentElement.dataset.theme==='night'?'light':'night';
@@ -692,10 +695,10 @@ function status(){
     const bRun=$('#run');
     if(res.is_attended){
       hero('ok','Sudah absen hari ini','Presensi hari ini sudah tercatat. Sampai jumpa besok.');
-      if(bRun){bRun.disabled=true;bRun.innerHTML=ic('check-circle')+'<span>Sudah absen hari ini</span>';bRun.title='Presensi hari ini sudah tercatat'}
+      if(bRun){bRun.disabled=true;$('#runbox').hidden=true}
     }else{
       hero('warn','Belum absen hari ini','Absen otomatis berjalan pukul '+CRON+' WIB, atau kirim sekarang.');
-      if(bRun){bRun.disabled=false;bRun.innerHTML=ic('send')+'<span>Absen sekarang</span>';bRun.title=''}
+      if(bRun){bRun.disabled=false;$('#runbox').hidden=false;bRun.innerHTML=ic('send')+'<span>Absen sekarang</span>'}
     }
     prof(res.profile);
     const p=res.preferences||{},env=res.env||{},pick=(a,b,c)=>a!=null?a:(b!=null&&b!==''?b:c);
@@ -735,9 +738,10 @@ async function loadLogs(){
       const icon=isOk?'check-circle':isSkip?'skip':'alert';
       const ts=String(l.created_at||l.absen_date||l.date||'').replace('T',' ').slice(0,16);
       const rawTitle=(m.split('\n').filter(Boolean)[0])||'Eksekusi selesai';
-      const cleanTitle=rawTitle.replace(/^\[(SKIP|SUCCESS|FAILED|INFO)\]\s*/i,'');
+      const cleanTitle=rawTitle.replace(/^\[(OK|SKIP|SKIPPED|SUCCESS|FAILED|FAIL|ERROR|ERR|WARN|INFO)\]\s*/i,'').replace(/\s*\(\d{4}-\d{2}-\d{2}\)/,'').replace(/^Absen \d{4}-\d{2}-\d{2} /,'Absen ').replace(/\.$/,'');
       const isLast=i===logs.length-1;
-      return `<div class="bot-item${isLast?' last':''}" style="--i:${Math.min(i,10)}"><div class="bot-dot ${c}">${ic(icon)}</div><div class="bot-content"><div class="bot-top"><span class="bot-title" title="${esc(m)}">${esc(cleanTitle)}</span><span class="k-badge ${c}">${statusLabel[l.status]||statusLabel[c]}</span></div><time class="bot-time">${esc(ts)||'\u2014'} WIB</time>${m.includes('\n')?'<div class="bot-detail">'+esc(m)+'</div>':''}</div></div>`;
+      const dp=parseLogDateParts(ts.slice(0,10)),hm=ts.slice(11,16);
+      return `<div class="bot-item"><div class="lb-date-box${dp.isWeekend?' is-weekend':''}"><span class="lb-date-day">${dp.day}</span><span class="lb-date-mon">${dp.mon}</span></div><div class="bot-content"><div class="bot-top"><span class="bot-title" title="${esc(m)}">${esc(cleanTitle)}</span><span class="k-badge ${c}">${statusLabel[l.status]||statusLabel[c]}</span></div><span class="bot-time">${ic(icon)}${hm?esc(hm)+' WIB':esc(ts)||'\u2014'}</span>${m.includes('\n')?'<div class="bot-detail">'+esc(m.split('\n').slice(1).join('\n'))+'</div>':''}</div></div>`;
     }).join('')+'</div>';
   }
 }
@@ -927,12 +931,18 @@ const steps=[
 let n=0;
 const real=steps.length-1;
 function place(){
- const s=steps[n];if(s.w){ring.hidden=true;dim.style.clipPath='';return}
+ const s=steps[n];card.classList.remove('anchored','above','below');card.style.top='';
+ if(s.w){ring.hidden=true;dim.style.clipPath='';return}
  const e=$(s.el);if(!e)return;ring.hidden=false;
- const r=e.getBoundingClientRect(),p=6,top=Math.max(r.top-p,4),limit=card.getBoundingClientRect().top-10,bottom=Math.min(r.bottom+p,limit>top+40?limit:innerHeight-4);
- const x=Math.max(r.left-p,4),w=Math.min(r.width+p*2,innerWidth-8),ht=Math.max(bottom-top,0);
+ const r=e.getBoundingClientRect(),p=6,ch=card.offsetHeight,cw=card.offsetWidth;
+ let top=Math.max(r.top-p,64),bottom=Math.min(r.bottom+p,innerHeight-ch-28);
+ if(bottom<top+60)bottom=Math.min(r.bottom+p,innerHeight-4);
+ const x=Math.max(r.left-p,6),w=Math.min(r.width+p*2,innerWidth-12),ht=Math.max(bottom-top,0);
  Object.assign(ring.style,{left:x+'px',top:top+'px',width:w+'px',height:ht+'px'});
- dim.style.clipPath='polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+x+'px '+top+'px,'+(x+w)+'px '+top+'px,'+(x+w)+'px '+(top+ht)+'px,'+x+'px '+(top+ht)+'px,'+x+'px '+top+'px)'}
+ dim.style.clipPath='polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,'+x+'px '+top+'px,'+(x+w)+'px '+top+'px,'+(x+w)+'px '+(top+ht)+'px,'+x+'px '+(top+ht)+'px,'+x+'px '+top+'px)';
+ if(top+ht+14+ch<=innerHeight-8){card.classList.add('anchored','below');card.style.top=(top+ht+14)+'px'}
+ else if(top-14-ch>=8){card.classList.add('anchored','above');card.style.top=(top-14-ch)+'px'}
+ const cl=card.getBoundingClientRect().left;card.style.setProperty('--ax',Math.max(18,Math.min(cw-32,x+28-cl))+'px')}
 function show(){
  const s=steps[n];
  card.classList.toggle('mid',!!s.w);
@@ -942,8 +952,7 @@ function show(){
  $('#tt-back').hidden=n<2;$('#tt-skip').hidden=n>0&&n===steps.length-1;
  $('#tt-next').textContent=s.w?'Mulai tur':n===steps.length-1?'Selesai':'Lanjut';
  const e=s.el&&$(s.el);
- if(e){const cardTop=card.getBoundingClientRect().top,avail=cardTop-64,h=e.getBoundingClientRect().height,off=h<avail?(avail-h)/2:0;
-  scrollTo({top:e.getBoundingClientRect().top+scrollY-64-off,behavior:'instant'})}
+ if(e)scrollTo({top:e.getBoundingClientRect().top+scrollY-76,behavior:'instant'});
  requestAnimationFrame(()=>{place();setTimeout(place,80)});
 }
 function end(done){root.hidden=true;try{localStorage.setItem('agenda.tour','1')}catch{}if(done===true&&window.toast)toast('Tur selesai. Selamat mencoba!')}

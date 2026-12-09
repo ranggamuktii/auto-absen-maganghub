@@ -3,7 +3,7 @@
     const key = 'agenda.theme';
     try {
         const saved = localStorage.getItem(key);
-        if (saved === 'night' || (!saved && matchMedia('(prefers-color-scheme: dark)').matches)) root.dataset.theme = 'night';
+        if (saved !== 'light') root.dataset.theme = 'night';
     } catch { /* Storage can be unavailable in private browsing. */ }
 
     document.addEventListener('DOMContentLoaded', () => {
