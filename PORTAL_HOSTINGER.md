@@ -17,7 +17,9 @@ domains/NAMA_DOMAIN/
 ├── public_html/
 │   ├── .htaccess
 │   ├── index.php
-│   └── portal.css
+│   ├── portal.css
+│   ├── portal.js
+│   └── DanovaMark-96.webp
 └── portal/
     ├── config.example.php
     ├── config.php           ← dibuat pada langkah 3
@@ -25,7 +27,7 @@ domains/NAMA_DOMAIN/
     └── …                    ← berkas portal lainnya
 ```
 
-Hanya tiga berkas di bawah `public_html/` yang perlu tersedia melalui web. Kode Python dan dashboard HTML dari versi terdahulu tidak diperlukan untuk deployment ini.
+Unggah kelima berkas publik tersebut bersama-sama agar formulir, pilihan tema, dan logo dapat dimuat. JavaScript berjalan langsung di browser tanpa proses build.
 
 ## 3. Hubungkan aplikasi
 

@@ -1,5 +1,5 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 RewriteEngine On
-RewriteRule ^(?:index\.php|portal\.css)?$ - [END]
+RewriteRule ^(?:index\.php|portal\.css|portal\.js|DanovaMark-96\.webp)?$ - [END]
 RewriteRule ^ - [F,END]

@@ -13,42 +13,59 @@ $value = static function (string $key, string $default = '') use ($form): string
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Agenda magang</title>
+    <script src="portal.js"></script>
     <link rel="stylesheet" href="portal.css">
 </head>
 <body>
 <header class="topbar">
     <div class="bar-inner">
         <strong class="brand">Agenda magang</strong>
+        <div class="toolbar">
+        <button type="button" id="theme-toggle" class="secondary" hidden aria-pressed="false">Mode malam</button>
         <?php if ($owner !== null): ?>
             <form method="post">
                 <?php csrfField(); ?>
                 <button class="secondary" name="action" value="logout">Keluar</button>
             </form>
         <?php endif; ?>
+        </div>
     </div>
 </header>
 <main>
     <?php if ($error): ?><p class="error" role="alert"><?= h($error) ?></p><?php endif; ?>
     <?php if ($flash): ?><p class="notice" role="status"><?= h($flash) ?></p><?php endif; ?>
+    <details class="guide<?= $owner === null ? ' welcome' : '' ?>" <?= $owner === null ? 'open' : '' ?>>
+        <summary>Panduan langkah demi langkah</summary>
+        <ol>
+            <li><strong>Masuk</strong> dengan akun SIAPkerja Anda.</li>
+            <li><strong>Pilih tanggal dan jam</strong> dalam WIB. Jika kegiatannya sama, Anda bisa memilih beberapa hari sekaligus.</li>
+            <li><strong>Isi laporan.</strong> Tulis lokasi, aktivitas, pembelajaran, dan kendala. Pilih <b>Simpan draf</b> jika tugas hari ini belum selesai.</li>
+            <li><strong>Jadwalkan pengiriman</strong> saat laporan siap. Periksa hasilnya di <b>Jadwal dan riwayat</b>.</li>
+        </ol>
+    </details>
 
     <?php if ($owner === null): ?>
         <section class="card login">
             <h1>Masuk ke agenda</h1>
             <p>Gunakan akun SIAPkerja untuk mengelola laporan dan jam absensi Anda.</p>
-            <form method="post">
+            <form method="post" data-loading="Menghubungkan ke SIAPkerja…">
                 <?php csrfField(); ?>
                 <label>Email atau nama pengguna<input required name="username" autocomplete="username" maxlength="254"></label>
                 <label>Kata sandi<input required type="password" name="password" autocomplete="current-password" maxlength="1024"></label>
                 <p class="hint">Kredensial disimpan terenkripsi selama sesi. Untuk laporan terjadwal, salinannya disimpan hingga jadwal diproses atau dikembalikan ke draf.</p>
                 <button name="action" value="login">Masuk dengan SIAPkerja</button>
+                <p class="pending" role="status"></p>
             </form>
         </section>
     <?php else: ?>
-        <h1>Agenda saya</h1>
+        <div class="agenda-heading">
+            <h1>Agenda saya</h1>
+            <a class="history-shortcut" href="#riwayat">Lihat riwayat</a>
+        </div>
         <div class="layout">
             <section class="card">
                 <h2><?= $editing ? 'Ubah laporan' : 'Siapkan laporan' ?></h2>
-                <form method="post" action="index.php">
+                <form method="post" action="index.php" data-loading="Menyimpan laporan…">
                     <?php csrfField(); ?>
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="editing" value="<?= h($editing) ?>">
@@ -87,27 +104,19 @@ $value = static function (string $key, string $default = '') use ($form): string
                         <button class="secondary" name="mode" value="draft">Simpan draf</button>
                         <button name="mode" value="queued">Jadwalkan pengiriman</button>
                     </div>
+                    <p class="pending" role="status"></p>
                 </form>
             </section>
-            <section class="card history">
-                <h2>Jadwal dan riwayat</h2>
-                <?php if (!$rows): ?><p class="empty">Belum ada laporan tersimpan.</p><?php endif; ?>
-                <?php foreach ($rows as $row): $date = $row['work_date']; ?>
-                    <article>
-                        <div class="when"><strong><?= h($date) ?></strong><time><?= h(substr($row['clock_time'], 0, 5)) ?> WIB</time></div>
-                        <p class="status <?= h($row['state']) ?>"><?= h(LABELS[$row['state']]) ?></p>
-                        <div class="links">
-                            <?php if (editable($row['state']) && in_array($date, $options, true)): ?>
-                                <a href="?edit=<?= h($date) ?>">Ubah</a>
-                            <?php endif; ?>
-                            <a href="?copy=<?= h($date) ?>">Salin ke tanggal lain</a>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-                <a class="official" href="https://monev.maganghub.kemnaker.go.id/">Buka MagangHub</a>
-            </section>
+            <?php require __DIR__.'/history.php'; ?>
         </div>
     <?php endif; ?>
 </main>
+<footer class="credit">
+    <span>Powered by</span>
+    <a href="https://danovadigital.com/" aria-label="Danova Digital">
+        <img src="DanovaMark-96.webp" width="32" height="32" alt="">
+        <span class="danova-name">Danova<span>digital</span></span>
+    </a>
+</footer>
 </body>
 </html>
