@@ -1,6 +1,6 @@
 Options -Indexes -MultiViews
 DirectoryIndex index.php
 RewriteEngine On
-RewriteRule ^public/(?:index\.html|DanovaMark-96\.webp)$ - [END]
-RewriteRule ^(?:index\.php|portal\.css|portal\.js|DanovaMark-96\.webp)?$ - [END]
+RewriteRule ^public/(?:index\.html|DanovaMark-96\.webp|maganghub-logo\.png)$ - [END]
+RewriteRule ^(?:index\.php|portal\.css|portal\.js|DanovaMark-96\.webp|maganghub-logo\.png)?$ - [END]
 RewriteRule ^ - [F,END]

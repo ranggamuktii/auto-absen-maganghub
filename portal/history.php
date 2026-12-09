@@ -28,17 +28,20 @@ $groups = ['Hari ini dan mendatang' => array_reverse($upcoming), 'Sebelumnya' =>
                 $label = $dayLabel.', '.$day->format('j').' '.$months[$day->format('n')].' '.$day->format('Y');
                 $time = substr($entry['clock_time'], 0, 5);
             ?>
-                <li>
-                    <div class="when">
-                        <strong><time datetime="<?= h($date) ?>"><?= h($label) ?></time></strong>
-                        <time class="clock" datetime="<?= h($time) ?>"><?= h($time) ?> WIB</time>
-                    </div>
-                    <p class="status <?= h($entry['state']) ?>"><?= h(LABELS[$entry['state']]) ?></p>
-                    <div class="links">
-                        <?php if (editable($entry['state']) && in_array($date, $options, true)): ?>
-                            <a href="?edit=<?= h($date) ?>" aria-label="Ubah laporan <?= h($label) ?>">Ubah</a>
-                        <?php endif; ?>
-                        <a href="?copy=<?= h($date) ?>" aria-label="Salin ke tanggal lain dari <?= h($label) ?>">Salin ke tanggal lain</a>
+                <li class="entry">
+                    <div class="date-tile<?= in_array($day->format('w'), ['0', '6'], true) ? ' weekend' : '' ?>" aria-hidden="true"><b><?= $day->format('d') ?></b><span><?= h($months[(int) $day->format('n')]) ?></span></div>
+                    <div class="entry-main">
+                        <div class="when">
+                            <strong><time datetime="<?= h($date) ?>"><?= h($label) ?></time></strong>
+                            <time class="clock" datetime="<?= h($time) ?>"><?= h($time) ?> WIB</time>
+                        </div>
+                        <p class="status <?= h($entry['state']) ?>"><?= h(LABELS[$entry['state']]) ?></p>
+                        <div class="links">
+                            <?php if (editable($entry['state']) && in_array($date, $options, true)): ?>
+                                <a href="?edit=<?= h($date) ?>" aria-label="Ubah laporan <?= h($label) ?>">Ubah</a>
+                            <?php endif; ?>
+                            <a href="?copy=<?= h($date) ?>" aria-label="Salin ke tanggal lain dari <?= h($label) ?>">Salin ke tanggal lain</a>
+                        </div>
                     </div>
                 </li>
             <?php endforeach; ?>
