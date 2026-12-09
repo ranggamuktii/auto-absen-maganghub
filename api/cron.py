@@ -23,7 +23,7 @@ class handler(BaseHTTPRequestHandler):
         cron_secret = os.environ.get("CRON_SECRET", "").strip()
         auth_header = self.headers.get("Authorization", "").strip()
 
-        if cron_secret and auth_header != f"Bearer {cron_secret}":
+        if not cron_secret or auth_header != f"Bearer {cron_secret}":
             self.send_response(401)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()

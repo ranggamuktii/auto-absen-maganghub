@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "regions": ["sin1"],
+  "builds": [
+    { "src": "public/**", "use": "@vercel/static" },
+    { "src": "main.py", "use": "@vercel/python" },
+    { "src": "api/cron.py", "use": "@vercel/python" }
+  ],
+  "routes": [
+    { "src": "^/(?:public/)?(?:index\\.html)?$", "dest": "/public/index.html" },
+    { "src": "^/(?:public/)?DanovaMark-96\\.webp$", "dest": "/public/DanovaMark-96.webp" },
+    { "src": "^/api/cron/?$", "dest": "/api/cron.py" },
+    { "src": "^/api/.*$", "dest": "/main.py" }
+  ],
+  "crons": [
+    { "path": "/api/cron", "schedule": "30 6 * * 1-5" }
+  ]
+}

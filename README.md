@@ -1,33 +1,29 @@
-# Agenda MagangHub
+﻿# Agenda MagangHub
 
-Portal PHP untuk menyusun laporan harian dan menjadwalkan absensi. Setiap peserta masuk dengan akun SIAPkerja sendiri. Laporan, lokasi kerja, dan jam pengiriman disimpan per peserta dan per tanggal.
+Dashboard aktif berjalan di Vercel. Antarmuka ada di [public/index.html](public/index.html), API peserta menggunakan Python di [main.py](main.py), dan jadwal produksi didefinisikan di [vercel.json](vercel.json).
 
-## Mulai sebagai peserta
+## Lihat tampilan terlebih dahulu
 
-Di Laragon, nyalakan Apache lalu buka [Agenda MagangHub lokal](http://auto-absen-maganghub.test/). Halaman masuk dan agenda dirender oleh [portal/view.php](portal/view.php) melalui [index.php](index.php).
+Buka alamat proyek Vercel lalu pilih **Lihat demo tanpa akun**, atau tambahkan `?demo=1` pada URL untuk langsung masuk ke dashboard contoh. Anda bisa membuka **Pengaturan**, mencoba **Mode malam**, dan menjelajahi **Riwayat**. Data demo diproses di browser dan pengiriman absensi disimulasikan.
 
-Alamat lama `/public/index.html` mengarahkan peserta ke portal yang sama. Jika masih menjalankan server Python lama, atur `PORTAL_URL` ke alamat portal PHP Anda atau gunakan tujuan bawaan Laragon di atas.
+Untuk pratinjau lokal, jalankan perintah berikut dari direktori proyek dengan Python yang sudah memiliki dependensi dari `requirements.txt`.
 
-1. Masuk ke portal dengan akun SIAPkerja, lalu pilih tanggal kerja dalam tujuh hari kalender mulai hari ini.
-2. Isi laporan sesuai kegiatan. Jika tugas hari itu masih berubah, pilih **Simpan draf**. Anda bisa kembali melalui **Jadwal dan riwayat → Ubah**.
-3. Saat laporan siap, lengkapi lokasi, koordinat, aktivitas (minimal 100 karakter), pembelajaran, dan kendala. Pilih jam antara **13.00 dan 20.00 WIB**, lalu tekan **Jadwalkan pengiriman**.
-4. Periksa status di **Jadwal dan riwayat**. Laporan diproses pada putaran cron setelah jam pilihan. Jika jam tersebut sudah lewat saat disimpan, jadwal hari ini diproses pada putaran berikutnya selama jendela pengiriman masih terbuka.
+```sh
+python main.py dev --port 3000
+```
 
-| Kebutuhan | Cara memakai agenda |
-| --- | --- |
-| Kegiatan Senin dan Selasa sama | Pilih kedua tanggal dan jadwalkan sekali. Setelah tersimpan, masing-masing tanggal bisa diubah sendiri. |
-| Tugas hari ini baru jelas pukul 15.00 | Simpan draf untuk hari ini. Setelah tugas diketahui, lengkapi laporan dan jadwalkan pukul 15.00 WIB. |
-| Ingin memakai laporan minggu lalu | Pada laporan asal, pilih **Salin ke tanggal lain**, sesuaikan isi dan pilih tanggal baru. |
-| Rencana kerja berubah | Buka **Ubah** pada entri terjadwal. Pilih **Simpan draf** untuk menariknya dari antrean sebelum diproses. |
+Buka [halaman masuk](http://127.0.0.1:3000/) atau [dashboard demo](http://127.0.0.1:3000/?demo=1). Halaman yang dirender sama dengan berkas statis untuk Vercel.
 
-Jika statusnya **Periksa hasil di MagangHub**, buka riwayat resmi sebelum melakukan pengiriman manual. Portal menahan percobaan ulang ketika hasil pengiriman belum pasti.
+## Menggunakan akun peserta
 
-## Pasang portal
+1. Masuk dengan akun SIAPkerja Anda.
+2. Pada **Pengaturan**, isi laporan, lokasi, dan jam absensi dalam WIB. Simpan setelah isian sesuai dengan pekerjaan hari itu.
+3. Periksa status dan logbook pada **Riwayat**. Pemrosesan otomatis mengikuti waktu eksekusi cron yang terpasang. Jadwal Vercel yang dipulihkan adalah Senin–Jumat pukul 13.30 WIB (06.30 UTC).
 
-Portal memakai PHP 8.2+, MySQL/InnoDB, HTTPS, dan satu cron PHP untuk seluruh peserta. Berkas publik dan konfigurasi privat ditempatkan di direktori terpisah. Langkah pemasangan, pembaruan, dan pemeriksaan pertama tersedia di [panduan Hostinger](PORTAL_HOSTINGER.md).
+## Deployment
 
-## Uji pengembangan
+Gunakan direktori repositori sebagai root proyek Vercel. Pertahankan environment variables untuk integrasi SIAPkerja dan database PostgreSQL yang sudah dipakai deployment. Endpoint cron memerlukan `CRON_SECRET`. Gunakan Preview Deployment untuk mengecek login, aset, dan demo sebelum mempromosikan perubahan ke produksi.
 
-Jalankan `php tests/portal.php` dengan `PORTAL_TEST_DSN` berisi DSN server MySQL pengujian tanpa `dbname`, misalnya `mysql:host=127.0.0.1;port=3306;charset=utf8mb4`. Atur `PORTAL_TEST_USER` dan `PORTAL_TEST_PASSWORD` untuk akun uji yang dapat membuat dan menghapus database sementara. Pengujian memakai simulasi MagangHub untuk memeriksa isolasi peserta, perubahan draf, serta pengambilan antrean oleh dua worker.
+Versi PHP/MySQL disiapkan untuk migrasi berikutnya. Berkas dan instruksi khusus Hostinger tersedia di [panduan Hostinger](PORTAL_HOSTINGER.md).
 
 Proyek ini menggunakan [lisensi MIT](LICENSE).

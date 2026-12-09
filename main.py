@@ -5,6 +5,7 @@ import argparse
 import io
 import json
 import os
+from pathlib import Path
 from contextlib import redirect_stdout, redirect_stderr
 
 import requests
@@ -84,8 +85,7 @@ def main():
 
 
 def _get_credentials(environ, body_data=None):
-    """Extract username & password from headers, body, or server settings."""
-    from app.config import settings
+    """Read participant credentials supplied by this request."""
     user = environ.get("HTTP_X_AUTH_USERNAME", "")
     pwd = environ.get("HTTP_X_AUTH_PASSWORD", "")
 
@@ -93,8 +93,8 @@ def _get_credentials(environ, body_data=None):
         user = user or body_data.get("username", "")
         pwd = pwd or body_data.get("password", "")
 
-    user = (user or settings.siapkerja_username or "").strip()
-    pwd = (pwd or settings.siapkerja_password or "").strip()
+    user = (user or "").strip()
+    pwd = pwd or ""
     return user, pwd
 
 
@@ -116,11 +116,27 @@ def _read_body_json(environ):
     return {}
 
 
+def _client_preferences(row):
+    return {k: v for k, v in row.items() if k != "user_password"} if row else None
+
+
 def app(environ, start_response):
     """WSGI application callable for Vercel Serverless runtime."""
     raw_path = environ.get("PATH_INFO", "") or ""
     path = raw_path.rstrip("/") if raw_path != "/" else "/"
     method = environ.get("REQUEST_METHOD", "GET").upper()
+    if path in ("/api/status", "/api/logs", "/api/save_settings"):
+        # These handlers access participant data in Postgres before contacting SSO.
+        user, pwd = _get_credentials(environ)
+        if user and pwd:
+            try:
+                from app.models.attendance import AttendanceService
+                AttendanceService(username=user, password=pwd).login()
+            except Exception:
+                pwd = ""
+        if not user or not pwd:
+            start_response("401 Unauthorized", [("Content-Type", "application/json")])
+            return [b'{"status":false,"need_login":true}']
 
     # 1. Favicon
     if path == "/favicon.ico":
@@ -222,7 +238,7 @@ def app(environ, start_response):
                 "message": "Login berhasil! Selamat datang.",
                 "user": {"username": user},
                 "profile": profile,
-                "preferences": preferences,
+                "preferences": _client_preferences(preferences),
                 "db_connected": bool(preferences)
             }).encode("utf-8")]
         except Exception as e:
@@ -274,7 +290,7 @@ def app(environ, start_response):
             return [json.dumps({
                 "status": ok,
                 "message": "Pengaturan auto-absen berhasil disimpan!" if ok else "Gagal menyimpan ke database.",
-                "preferences": updated
+                "preferences": _client_preferences(updated)
             }).encode("utf-8")]
         except Exception as e:
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8")])
@@ -382,7 +398,7 @@ def app(environ, start_response):
     if path == "/api/cron":
         cron_secret = os.environ.get("CRON_SECRET", "").strip()
         auth_header = environ.get("HTTP_AUTHORIZATION", "").strip()
-        if cron_secret and auth_header != f"Bearer {cron_secret}":
+        if not cron_secret or auth_header != f"Bearer {cron_secret}":
             start_response("401 Unauthorized", [("Content-Type", "application/json; charset=utf-8")])
             return [json.dumps({"status": False, "message": "Unauthorized"}).encode("utf-8")]
 
@@ -593,7 +609,7 @@ def app(environ, start_response):
             "profile": profile_data,
             "db_connected": db_connected,
             "db_message": db_message,
-            "preferences": user_pref,
+            "preferences": _client_preferences(user_pref),
             "env": {
                 "location": (user_pref.get("user_location") if user_pref else None) or settings.location,
                 "latitude": (user_pref.get("user_latitude") if user_pref else None) or settings.latitude,
@@ -741,10 +757,19 @@ def app(environ, start_response):
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8")])
             return [json.dumps({"status": False, "message": f"Gagal menolak absensi: {str(e)}"}).encode("utf-8")]
 
-    if method in ("GET", "HEAD") and path in ("", "/", "/index.php", "/public", "/public/index.html"):
-        portal_url = os.environ.get("PORTAL_URL") or "http://auto-absen-maganghub.test/"
-        start_response("302 Found", [("Location", portal_url), ("Cache-Control", "no-store")])
-        return []
+    if method in ("GET", "HEAD"):
+        assets = {
+            "/": ("index.html", "text/html; charset=utf-8"),
+            "/index.html": ("index.html", "text/html; charset=utf-8"),
+            "/public/index.html": ("index.html", "text/html; charset=utf-8"),
+            "/DanovaMark-96.webp": ("DanovaMark-96.webp", "image/webp"),
+            "/public/DanovaMark-96.webp": ("DanovaMark-96.webp", "image/webp"),
+        }
+        if path in assets:
+            filename, content_type = assets[path]
+            file = Path(__file__).parent / "public" / filename
+            start_response("200 OK", [("Content-Type", content_type)])
+            return [] if method == "HEAD" else [file.read_bytes()]
 
     start_response("404 Not Found", [("Content-Type", "text/plain")])
     return [b"Not Found"]
