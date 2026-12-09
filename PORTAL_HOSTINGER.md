@@ -19,7 +19,8 @@ domains/NAMA_DOMAIN/
 │   ├── index.php
 │   ├── portal.css
 │   ├── portal.js
-│   └── DanovaMark-96.webp
+│   ├── DanovaMark-96.webp
+│   └── maganghub-logo.png
 └── portal/
     ├── config.example.php
     ├── config.php           ← dibuat pada langkah 3
@@ -27,7 +28,21 @@ domains/NAMA_DOMAIN/
     └── …                    ← berkas portal lainnya
 ```
 
-Unggah kelima berkas publik tersebut bersama-sama agar formulir, pilihan tema, dan logo dapat dimuat. JavaScript berjalan langsung di browser tanpa proses build.
+Unggah keenam berkas publik tersebut bersama-sama agar formulir, pilihan tema, dan logo dapat dimuat. JavaScript berjalan langsung di browser tanpa proses build.
+
+### Cara cepat lewat SSH (disarankan)
+
+Langkah 2 dan 3 bisa diganti skrip `deploy/hostinger.sh`. Jalankan di server:
+
+```sh
+git clone https://github.com/ranggamuktii/auto-absen-maganghub.git ~/apps/auto-absen-maganghub
+cd ~/apps/auto-absen-maganghub
+sh deploy/hostinger.sh update   # salin berkas ke public_html dan portal
+sh deploy/hostinger.sh init     # buat portal/config.php (kata sandi DB diketik sendiri)
+sh deploy/hostinger.sh check    # periksa ekstensi PHP, koneksi DB, dan tabel
+```
+
+Untuk domain lain: `DOMAIN_DIR=$HOME/domains/DOMAIN_LAIN sh deploy/hostinger.sh update`.
 
 ## 3. Hubungkan aplikasi
 
@@ -57,4 +72,6 @@ Jika berpindah dari instalasi sebelumnya, nonaktifkan pemicu absensi lama untuk 
 
 ## Memperbarui portal
 
-Cadangkan database dan konfigurasi privat. Unggah berkas publik dan kode PHP versi baru dengan mempertahankan `portal/config.php` serta kunci yang sedang digunakan. Impor skema awal hanya saat membuat database baru. Setelah pembaruan, periksa kembali login, penyimpanan draf, dan cron.
+Dengan SSH: `cd ~/apps/auto-absen-maganghub && sh deploy/hostinger.sh update`. Tidak ada proses yang perlu di-restart: PHP memakai berkas baru pada permintaan berikutnya, dan cron memakai kode terbaru pada putaran berikutnya.
+
+Secara manual: cadangkan database dan konfigurasi privat. Unggah berkas publik dan kode PHP versi baru dengan mempertahankan `portal/config.php` serta kunci yang sedang digunakan. Impor skema awal hanya saat membuat database baru. Setelah pembaruan, periksa kembali login, penyimpanan draf, dan cron.
