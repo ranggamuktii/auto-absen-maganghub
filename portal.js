@@ -64,7 +64,7 @@
             const target = document.querySelector(steps[index].dataset.step);
             if (target) {
                 target.classList.add('spot');
-                target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+                target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
             }
         };
         const close = () => {
