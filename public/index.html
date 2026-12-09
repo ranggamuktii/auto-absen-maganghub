@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0d10">
-<link rel="icon" href="maganghub-logo.png" type="image/png"><link rel="apple-touch-icon" href="maganghub-logo.png">
+<link rel="icon" href="maganghub-logo.png" type="image/png"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Auto Absen"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="maganghub-logo.png">
 <script>try { var t = localStorage.getItem('agenda.theme'); if (t !== 'light') document.documentElement.dataset.theme = 'night'; } catch {}</script>
 <title>Auto Absen MagangHub</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -138,7 +138,8 @@ textarea{resize:vertical;min-height:80px}
 .hero[data-s=ok] .bd{animation:pop .4s var(--bn)}
 .hero[data-s=err] .bd{animation:shake .5s}
 .rg{display:none}
-.hero h1{font-size:1.05rem;font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--k)}
+.st>div:last-child{min-width:0;flex:1}
+.hero h1{font-size:1rem;text-wrap:pretty;overflow-wrap:anywhere;font-weight:800;line-height:1.25;letter-spacing:-.01em;color:var(--k)}
 .hero[data-s=""] h1{color:var(--ink)}
 .hero .st p{margin:2px 0 0;color:var(--ink);opacity:.75;font-size:.86rem}
 .meta{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -267,10 +268,36 @@ dialog p{margin:0}
 dialog footer{display:flex;flex-direction:column-reverse;gap:8px;margin-top:20px}
 .dh{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .dh h3{font-size:1.05rem}
-.toast{position:fixed;z-index:99;left:50%;top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);padding:11px 16px;background:var(--s1);border:1px solid var(--ln2);border-radius:14px;font-size:14px;font-weight:600;transform:translate(-50%,-180%);opacity:0;pointer-events:none;transition:transform .35s var(--bn),opacity .2s}
-.toast.show{transform:translate(-50%,0);opacity:1}
-.toast .ic{color:var(--g)}
-.toast[data-t=err] .ic{color:var(--e)}
+/* Notifikasi kanan atas */
+.toasts{position:fixed;z-index:99;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;display:grid;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:flex-start;gap:10px;padding:12px 8px 12px 14px;background:var(--s1);border:1px solid var(--ln2);border-left:4px solid var(--g);border-radius:12px;font-size:14px;font-weight:600;line-height:1.4;pointer-events:auto;animation:tin .3s var(--bn)}
+.toast>span{flex:1;padding-top:1px}
+.toast .ic{width:18px;height:18px;margin-top:1px;color:var(--g)}
+.toast[data-t=err]{border-left-color:var(--e)}.toast[data-t=err] .ic{color:var(--e)}
+.toast[data-t=info]{border-left-color:var(--pr)}.toast[data-t=info] .ic{color:var(--pt)}
+.toast .x{width:28px;height:28px;margin:-4px 0;border:0;background:none;color:var(--mut);font-size:18px;line-height:1;border-radius:8px;cursor:pointer}
+.toast.out{opacity:0;transform:translateY(-8px);transition:all .2s}
+@keyframes tin{from{opacity:0;transform:translateY(-10px)}}
+@media(min-width:640px){.toasts{left:auto;right:20px;top:20px;width:360px}@keyframes tin{from{opacity:0;transform:translateX(24px)}}}
+/* Memuat */
+@keyframes shim{to{background-position:-200% 0}}
+.sk,.hero[data-s=""] #ht,.hero[data-s=""] #hd,.hero[data-s=""] .meta b{color:transparent!important;background:linear-gradient(90deg,var(--s2) 25%,var(--ln2) 50%,var(--s2) 75%);background-size:200% 100%;animation:shim 1.3s linear infinite;border-radius:6px;user-select:none}
+.hero[data-s=""] #ht{width:65%;height:18px}
+.hero[data-s=""] #hd{width:90%;height:14px;margin-top:8px}
+.hero[data-s=""] .meta b{width:80%;height:14px;margin-top:4px}
+.hero[data-s=""] #runbox,.hero[data-s=err] #runbox{display:none}
+.hero:not([data-s=err]) #retry{display:none}
+.sk-row{display:flex;gap:14px;padding:14px}
+.sk-row .sk:first-child{width:40px;height:40px;flex:none}
+.sk-row div{flex:1;display:grid;gap:8px;align-content:start}
+.sk-row div .sk{height:12px}.sk-row div .sk:last-child{width:45%}
+.top::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:30%;background:var(--pr);opacity:0;pointer-events:none}
+.busy .top::after{opacity:1;animation:bar 1.1s ease-in-out infinite}
+@keyframes bar{from{left:-30%}to{left:100%}}
+.net{position:fixed;z-index:70;left:0;right:0;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:var(--w);color:#1a1200;font-size:13px;font-weight:700;text-align:center}
+.caps{display:flex;align-items:center;gap:6px;margin:-8px 0 14px;font-size:13px;color:var(--w);font-weight:600}
+.login .lg-foot{margin-top:auto;padding-top:16px;text-align:center;font-size:12.5px;color:var(--mut)}
+button,a,label,input,textarea{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 /* Tutorial langkah demi langkah */
 .tour{position:fixed;inset:0;z-index:60}
@@ -313,7 +340,6 @@ dialog footer{display:flex;flex-direction:column-reverse;gap:8px;margin-top:20px
 .brand span span{display:inline}
 .nm{display:block}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.hero h1{font-size:1.6rem}
 dialog footer{flex-direction:row;justify-content:flex-end}
 .bot-top{flex-direction:row;align-items:flex-start;justify-content:space-between;gap:8px}
 .lb-date-full{width:auto}
@@ -373,18 +399,20 @@ dialog footer{flex-direction:row;justify-content:flex-end}
 <div class="lg-top"><button type="button" class="tsw" role="switch" aria-checked="false" aria-label="Mode malam"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg></button></div>
 <div class="lg-body">
 <img class="mark" src="maganghub-logo.png" width="56" height="56" alt="MagangHub">
-<h1>Masuk</h1>
-<p class="sub">Gunakan akun SIAPkerja Anda.</p>
-<form id="fl">
-<label class="f"><span>Email atau username</span><input id="lu" required autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="nama@email.com"></label>
+<h1>Masuk ke Auto Absen</h1>
+<p class="sub">Pakai email dan kata sandi akun SIAPkerja Anda.</p>
+<form id="fl" novalidate>
+<label class="f"><span>Email atau username</span><input id="lu" required type="text" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="nama@email.com"></label>
 <div class="pills" id="pills"></div>
-<label class="f"><span>Kata sandi</span><div class="in"><input id="lp" type="password" required autocomplete="current-password" style="padding-right:48px"><button type="button" class="ib" id="pw" aria-label="Tampilkan kata sandi"><svg class="ic"><use id="pwi" href="#i-eye"/></svg></button></div></label>
-<label class="chk"><input type="checkbox" id="rm"><span>Ingat saya di perangkat ini<small>Jangan aktifkan di perangkat bersama.</small></span></label>
+<label class="f"><span>Kata sandi</span><div class="in"><input id="lp" type="password" required autocomplete="current-password" enterkeyhint="go" placeholder="Kata sandi SIAPkerja" style="padding-right:48px"><button type="button" class="ib" id="pw" aria-label="Tampilkan kata sandi"><svg class="ic"><use id="pwi" href="#i-eye"/></svg></button></div></label>
+<p class="caps" id="caps" hidden><svg class="ic"><use href="#i-alert"/></svg>Caps Lock aktif</p>
+<label class="chk"><input type="checkbox" id="rm"><span>Ingat saya<small>Tetap masuk di perangkat pribadi ini.</small></span></label>
 <p class="err" id="le" role="alert"></p>
 <button class="btn pri big" id="bl">Masuk</button>
 </form>
 <button type="button" class="lnk" id="btn-bypass">Coba demo tanpa akun</button>
 </div>
+<p class="lg-foot"><svg class="ic" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-shield"/></svg> Data hanya dipakai untuk mengirim presensi Anda.</p>
 </main>
 
 <!-- DASHBOARD -->
@@ -402,6 +430,7 @@ dialog footer{flex-direction:row;justify-content:flex-end}
 <div class="bd"><svg class="rg" viewBox="0 0 100 100" aria-hidden="true"><circle class="rt" cx="50" cy="50" r="47"/><circle class="rf" cx="50" cy="50" r="47" pathLength="1"/></svg><svg class="ic il"><use href="#i-loader"/></svg><svg class="ic io" viewBox="0 0 24 24"><path pathLength="1" d="m6.5 12.5 3.8 3.8 7.2-8.3"/></svg><svg class="ic iw" viewBox="0 0 24 24"><path d="M12 6.5V12l3.6 2.2"/></svg><svg class="ic ie" viewBox="0 0 24 24"><path d="M12 7v6.2M12 16.8v.1"/></svg></div>
 <div aria-live="polite"><h1 id="ht">Memeriksa status…</h1><p id="hd"></p></div>
 </div>
+<button type="button" class="btn gho big" id="retry"><svg class="ic"><use href="#i-refresh"/></svg>Coba lagi</button>
 <div id="runbox">
 <button class="btn pri big" id="run"><svg class="ic"><use href="#i-send"/></svg>Absen sekarang</button>
 </div>
@@ -478,7 +507,7 @@ dialog footer{flex-direction:row;justify-content:flex-end}
 <footer><button value="cancel" class="btn gho" id="dc">Batal</button><button value="ok" class="btn pri" id="dok">Lanjutkan</button></footer>
 </form></dialog>
 
-<div class="toast" id="ts" role="status"><svg class="ic"><use id="ti" href="#i-check"/></svg><span id="tm"></span></div>
+<div class="toasts" id="ts" aria-live="polite"></div><div class="net" id="net" role="status" hidden>Anda sedang offline. Perubahan akan gagal sampai koneksi kembali.</div>
 
 <script>
 (()=>{
@@ -556,9 +585,12 @@ const api=(ep,o={})=>{
 $('#dt').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
 
 let tt;
-function toast(m,t){const e=$('#ts');$('#tm').textContent=m;$('#ti').setAttribute('href',t==='err'?'#i-alert':'#i-check');e.dataset.t=t||'';e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),3200)}
+function toast(m,t){const box=$('#ts'),e=document.createElement('div');e.className='toast';e.dataset.t=t||'';e.setAttribute('role',t==='err'?'alert':'status');
+  e.innerHTML=ic(t==='err'?'alert':t==='info'?'bell':'check-circle')+'<span></span><button type="button" class="x" aria-label="Tutup">×</button>';e.querySelector('span').textContent=m;
+  const bye=()=>{e.classList.add('out');setTimeout(()=>e.remove(),200)};e.querySelector('.x').onclick=bye;box.prepend(e);while(box.children.length>3)box.lastChild.remove();setTimeout(bye,t==='err'?6000:3500);
+  if(navigator.vibrate)try{navigator.vibrate(t==='err'?[40,60,40]:20)}catch{}}
 function busy(b,on,l){if(on){b.dataset.h=b.innerHTML;b.innerHTML=ic('loader','spin')+'<span>'+l+'</span>'}else if(b.dataset.h!==undefined)b.innerHTML=b.dataset.h;b.disabled=on}
-function hero(s,t,d){$('#hero').dataset.s=s;$('#ht').textContent=t;$('#hd').textContent=d||''}
+function hero(s,t,d){document.body.classList.toggle('busy',s==='');$('#hero').dataset.s=s;$('#ht').textContent=t;$('#hd').textContent=d||''}
 const autoTxt=on=>on?'Aktif, '+CRON+' WIB':'Nonaktif';
 
 const dg=$('#dg');
@@ -607,6 +639,9 @@ $('#fs').addEventListener('input',()=>{sync();updateCounters()});
 $('#fs').addEventListener('change',()=>{sync();updateCounters()});
 
 /* Akun dan sesi */
+$('#lu').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#lp').focus()}});
+['#lu','#lp'].forEach(s=>$(s).addEventListener('input',()=>setErr('')));
+$('#lp').addEventListener('keyup',e=>{if(e.getModifierState)$('#caps').hidden=!e.getModifierState('CapsLock')});
 function pills(){const b=$('#pills');b.innerHTML='';try{JSON.parse(localStorage.getItem(SK)||'[]').forEach(u=>{const p=document.createElement('button');p.type='button';p.className='pill';p.textContent=u;p.onclick=()=>{$('#lu').value=u;$('#lp').focus()};b.append(p)})}catch(e){}}
 function setErr(m){const b=$('#le');b.textContent='';if(m){b.insertAdjacentHTML('beforeend',ic('alert'));b.append(Object.assign(document.createElement('span'),{textContent:m}))}}
 $('#pw').onclick=e=>{const p=$('#lp'),s=p.type==='password';p.type=s?'text':'password';$('#pwi').setAttribute('href',s?'#i-eyeoff':'#i-eye');e.currentTarget.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi')};
@@ -640,14 +675,17 @@ function prof(p){
     }
   }
 }
-function dash(u,p){$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
+function dash(u,p){hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
 function login(m){$('#vd').hidden=true;$('#vl').hidden=false;setErr(m);$('#lp').value='';pills();if (!matchMedia('(max-width: 640px)').matches) $('#lu').focus()}
 function clear(){auth=null;localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
 function expire(){clear();login('Sesi berakhir. Silakan masuk kembali.')}
 
 $('#fl').addEventListener('submit',e=>{
   e.preventDefault();
-  const b=$('#bl'),username=$('#lu').value.trim(),password=$('#lp').value.trim();if(!username||!password)return;
+  const b=$('#bl'),username=$('#lu').value.trim(),password=$('#lp').value.trim();
+  if(!username){setErr('Isi email atau username.');$('#lu').focus();return}
+  if(!password){setErr('Isi kata sandi.');$('#lp').focus();return}
+  if(!navigator.onLine){setErr('Tidak ada koneksi internet.');return}
   setErr('');busy(b,true,'Menghubungkan ke SIAPkerja…');
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})}).then(r=>r.json()).then(res=>{
     if(!res.status){setErr(res.message||'Login gagal. Periksa email dan kata sandi.');return}
@@ -706,7 +744,11 @@ function status(){
     $('#vlc').textContent=v.location;$('#va').textContent=autoTxt(v.auto_absen);
     if(saved===null||!dirty())fill(v);
     return loadLogs();
-  }).catch(err=>{if(err.code===401)return;const m=err.output||err.message||'Gagal terhubung ke API.';hero('err','Status tidak terbaca',m)})}
+  }).catch(err=>{if(err.code===401)return;const off=!navigator.onLine;hero('err',off?'Tidak ada koneksi internet':'Gagal terhubung ke server',off?'Sambungkan perangkat ke internet, lalu coba lagi.':'Server MagangHub atau API sedang bermasalah. Coba lagi beberapa saat.');$('#ph').innerHTML='<div class="empty">'+ic('alert')+'<div><b>Riwayat belum bisa dimuat</b></div><small>Periksa koneksi lalu tekan Coba lagi.</small></div>'})}
+const skel=n=>'<div class="list">'+Array.from({length:n},()=>'<div class="sk-row"><span class="sk"></span><div><span class="sk"></span><span class="sk"></span></div></div>').join('')+'</div>';
+$('#retry').onclick=()=>{hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);status()};
+const net=()=>{$('#net').hidden=navigator.onLine};addEventListener('offline',()=>{net();toast('Koneksi terputus.','err')});addEventListener('online',()=>{net();toast('Kembali online.','info');if(!$('#vd').hidden)status()});net();
+let lastSeen=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('#vd').hidden&&Date.now()-lastSeen>60000)status();lastSeen=Date.now()});
 
 let kemLogs=[],curTab='bot';
 const swTab=t=>{
@@ -760,7 +802,7 @@ function parseLogDateParts(dStr){
 
 async function loadKemLogs(){
   const bx=$('#pk-logs');
-  bx.innerHTML='<div class="empty"><svg class="ic spin"><use href="#i-loader"/></svg><div>Memuat logbook MagangHub…</div></div>';
+  bx.innerHTML=skel(4);
   try{
     const r=await api('daily_logs');
     kemLogs=r&&r.logs||[];
