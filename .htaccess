@@ -1,6 +1,5 @@
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^api/(.*)$ index.php?api=$1 [QSA,L]
-</IfModule>
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^(?:index\.php|portal\.css)?$ - [END]
+RewriteRule ^ - [F,END]

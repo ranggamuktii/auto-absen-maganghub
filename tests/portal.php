@@ -1,0 +1,98 @@
+<?php
+// Run with PORTAL_TEST_DSN (disposable MySQL server, no dbname), PORTAL_TEST_USER and PORTAL_TEST_PASSWORD.
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') exit;
+function check(bool $condition, string $message): void
+{
+    if (!$condition) throw new RuntimeException($message);
+}
+function refused(callable $operation): void
+{
+    try { $operation(); } catch (DomainException) { return; }
+    throw new RuntimeException('Expected request to be refused.');
+}
+class FixtureHub
+{
+    public function login(string $username, string $password): string { return $username; }
+    public function api(string $path, ?array $payload = null): array
+    {
+        if ($payload === null) return ['data'=>[]];
+        query('INSERT INTO deliveries (work_date) VALUES (?)', [$payload['date']]);
+        usleep(150000);
+        return ['data'=>['id'=>1]];
+    }
+}
+
+if (($argv[1] ?? '') === 'worker') {
+    require $argv[2].'/cron.php';
+    runQueue(fn() => new FixtureHub());
+    exit;
+}
+$dsn = getenv('PORTAL_TEST_DSN');
+if (!$dsn || !str_starts_with($dsn, 'mysql:') || str_contains($dsn,'dbname')) exit("Set PORTAL_TEST_DSN to a disposable MySQL server.\n");
+$user = getenv('PORTAL_TEST_USER') ?: 'root';
+$password = getenv('PORTAL_TEST_PASSWORD') ?: '';
+$dbName = 'agenda_test_' . bin2hex(random_bytes(8));
+$tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.$dbName;
+mkdir($tmp,0700);
+$admin = new PDO($dsn,$user,$password);
+$admin->exec("CREATE DATABASE `$dbName`");
+try {
+    foreach (['bootstrap','reports','maganghub','cron'] as $file) copy(__DIR__."/../portal/$file.php", "$tmp/$file.php");
+    $settings = ['dsn'=>$dsn.';dbname='.$dbName,'user'=>$user,'password'=>$password,'key'=>base64_encode(random_bytes(32))];
+    file_put_contents("$tmp/config.php", '<?php return '.var_export($settings,true).';');
+    require "$tmp/reports.php";
+    require "$tmp/cron.php";
+    db()->exec(file_get_contents(__DIR__.'/../portal/schema.sql'));
+    db()->exec('CREATE TABLE deliveries (work_date DATE)');
+    [$today,$next,$third] = dateOptions();
+    $secret = seal(['alice','example'], 'alice');
+    $form = ['dates'=>[$next,$third],'clock_time'=>'15:00','mode'=>'queued','location'=>'Kantor',
+        'latitude'=>'-6','longitude'=>'106','activity_log'=>str_repeat('a',100),'lesson_learned'=>'Belajar','obstacles'=>'Nihil'];
+    saveReports('alice',$secret,$form);
+    refused(fn()=>saveReports('alice',$secret,['dates'=>[$today,$next]]+$form));
+    check((int)query('SELECT COUNT(*) FROM reports')->fetchColumn() === 2,'Batch must roll back.');
+    saveReports('bob',seal(['bob','example'],'bob'),['mode'=>'draft','dates'=>[$next],'clock_time'=>'15:00']);
+    $edit = ['dates'=>[$next],'mode'=>'draft','editing'=>$next,'revision'=>'1'] + $form;
+    saveReports('alice',$secret,$edit);
+    refused(fn()=>saveReports('alice',$secret,$edit));
+    $row = query('SELECT credential,state FROM reports WHERE participant=? AND work_date=?',['alice',$next])->fetch();
+    check($row['credential'] === null && $row['state'] === 'draft','Cancel queued report.');
+    check((int)query("SELECT revision FROM reports WHERE participant='bob'")->fetchColumn() === 1,'Participant isolation.');
+    try { unseal($secret,'bob'); throw new LogicException('Expected owner binding.'); } catch (RuntimeException) {}
+    for ($i=0; $i<8; $i++) limitLogin('127.0.0.1','alice');
+    refused(fn()=>limitLogin('127.0.0.1','alice'));
+
+    // Place a due fixture independently of the current hour and exercise overlapping workers.
+    if (date('H:i') <= '20:00') {
+        $due = query("SELECT * FROM reports WHERE participant='alice' AND work_date=?",[$third])->fetch();
+        $due['work_date'] = $today;
+        $alreadyRecorded = new class extends FixtureHub {
+            public function api(string $path, ?array $payload = null): array {
+                if ($payload !== null) throw new LogicException('Duplicate POST.');
+                return ['data'=>[['date'=>date('Y-m-d'), 'participant_id'=>'alice']]];
+            }
+        };
+        check(deliver($due, $alreadyRecorded) === 'recorded','Existing remote attendance.');
+        $unconfirmed = new class extends FixtureHub {
+            public function api(string $path, ?array $payload = null): array {
+                if ($payload !== null) throw new RuntimeException('Connection lost after POST.');
+                return ['data'=>[]];
+            }
+        };
+        check(deliver($due, $unconfirmed) === 'unknown','Ambiguous POST outcome.');
+        query("UPDATE reports SET work_date=?,clock_time='00:00' WHERE participant='alice' AND work_date=?",[$today,$third]);
+        $workers = [];
+        for ($i=0; $i<2; $i++) $workers[] = proc_open([PHP_BINARY,__FILE__,'worker',$tmp],[], $pipes);
+        foreach ($workers as $worker) check(proc_close($worker) === 0,'Worker failed.');
+        check((int)query('SELECT COUNT(*) FROM deliveries')->fetchColumn() === 1,'Exactly one POST expected.');
+        check(query("SELECT state FROM reports WHERE participant='alice' AND work_date=?",[$today])->fetchColumn() === 'sent','Expected receipt.');
+    } else {
+        echo "Due-worker check skipped after 20.00 WIB.\n";
+    }
+    echo "Portal integration checks passed.\n";
+} finally {
+    $admin->exec("DROP DATABASE `$dbName`");
+    foreach (glob("$tmp/*.php") as $file) unlink($file);
+    rmdir($tmp);
+}
