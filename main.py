@@ -741,13 +741,10 @@ def app(environ, start_response):
             start_response("200 OK", [("Content-Type", "application/json; charset=utf-8")])
             return [json.dumps({"status": False, "message": f"Gagal menolak absensi: {str(e)}"}).encode("utf-8")]
 
-    # 9. Serve static HTML for root
-    html_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "index.html")
-    if os.path.exists(html_file):
-        with open(html_file, "rb") as f:
-            html_bytes = f.read()
-        start_response("200 OK", [("Content-Type", "text/html; charset=utf-8")])
-        return [html_bytes]
+    if method in ("GET", "HEAD") and path in ("", "/", "/index.php", "/public", "/public/index.html"):
+        portal_url = os.environ.get("PORTAL_URL") or "http://auto-absen-maganghub.test/"
+        start_response("302 Found", [("Location", portal_url), ("Cache-Control", "no-store")])
+        return []
 
     start_response("404 Not Found", [("Content-Type", "text/plain")])
     return [b"Not Found"]

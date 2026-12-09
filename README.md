@@ -4,6 +4,10 @@ Portal PHP untuk menyusun laporan harian dan menjadwalkan absensi. Setiap pesert
 
 ## Mulai sebagai peserta
 
+Di Laragon, nyalakan Apache lalu buka [Agenda MagangHub lokal](http://auto-absen-maganghub.test/). Halaman masuk dan agenda dirender oleh [portal/view.php](portal/view.php) melalui [index.php](index.php).
+
+Alamat lama `/public/index.html` mengarahkan peserta ke portal yang sama. Jika masih menjalankan server Python lama, atur `PORTAL_URL` ke alamat portal PHP Anda atau gunakan tujuan bawaan Laragon di atas.
+
 1. Masuk ke portal dengan akun SIAPkerja, lalu pilih tanggal kerja dalam tujuh hari kalender mulai hari ini.
 2. Isi laporan sesuai kegiatan. Jika tugas hari itu masih berubah, pilih **Simpan draf**. Anda bisa kembali melalui **Jadwal dan riwayat → Ubah**.
 3. Saat laporan siap, lengkapi lokasi, koordinat, aktivitas (minimal 100 karakter), pembelajaran, dan kendala. Pilih jam antara **13.00 dan 20.00 WIB**, lalu tekan **Jadwalkan pengiriman**.
