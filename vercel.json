@@ -11,6 +11,7 @@
     { "src": "^/(?:public/)?DanovaMark-96\\.webp$", "dest": "/public/DanovaMark-96.webp" },
     { "src": "^/(?:public/)?maganghub-logo\\.png$", "dest": "/public/maganghub-logo.png" },
     { "src": "^/(?:public/)?manifest\\.webmanifest$", "dest": "/public/manifest.webmanifest" },
+    { "src": "^/(?:public/)?(app\\.css|app\\.js|sw\\.js)$", "dest": "/public/$1", "headers": { "Cache-Control": "no-cache" } },
     { "src": "^/api/cron/?$", "dest": "/api/cron.py" },
     { "src": "^/api/.*$", "dest": "/main.py" }
   ],

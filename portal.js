@@ -44,6 +44,50 @@
             reveal.setAttribute('aria-pressed', String(show));
         });
 
+        // Notifikasi kanan atas: bisa ditutup, pesan sukses hilang sendiri.
+        for (const note of document.querySelectorAll('.error, .notice')) {
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'x';
+            close.setAttribute('aria-label', 'Tutup');
+            close.textContent = '×';
+            close.addEventListener('click', () => note.remove());
+            note.append(close);
+            if (note.classList.contains('notice')) setTimeout(() => note.remove(), 5000);
+        }
+
+        // Draf otomatis dan penghitung karakter pada formulir laporan.
+        const report = document.getElementById('form-card');
+        if (report) {
+            const names = ['clock_time', 'location', 'latitude', 'longitude', 'activity_log', 'lesson_learned', 'obstacles'];
+            const draftKey = 'agenda.portal.draft';
+            const field = n => report.querySelector('[name="' + n + '"]');
+            if (document.querySelector('.notice')) { try { localStorage.removeItem(draftKey); } catch { /* Ignore. */ } }
+            const activity = field('activity_log');
+            const bar = document.createElement('div');
+            bar.className = 'pbar';
+            bar.append(document.createElement('i'));
+            activity.after(bar);
+            const count = () => {
+                const n = activity.value.trim().length;
+                bar.firstChild.style.width = Math.min(100, n) + '%';
+                bar.classList.toggle('ok', n >= 100);
+            };
+            try {
+                const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+                const editing = report.querySelector('[name=editing]').value;
+                if (draft && !editing && !activity.value.trim()) {
+                    for (const n of names) if (draft[n] && field(n) && !field(n).value) field(n).value = draft[n];
+                    report.querySelector('.hint').after(Object.assign(document.createElement('p'), { className: 'hint', textContent: 'Draf di perangkat ini dipulihkan.' }));
+                }
+            } catch { /* Ignore. */ }
+            count();
+            report.addEventListener('input', () => {
+                count();
+                try { localStorage.setItem(draftKey, JSON.stringify(Object.fromEntries(names.map(n => [n, field(n).value])))); } catch { /* Ignore. */ }
+            });
+        }
+
         // Tutorial langkah demi langkah: menyorot bagian halaman yang dibahas.
         const tour = document.getElementById('tour');
         if (!tour) return;
