@@ -6,6 +6,7 @@ final class MagangHub
     private const API = 'https://monev-api.maganghub.kemnaker.go.id/api/v1';
     private const ACCOUNT = 'https://account.kemnaker.go.id';
     private const SITE = 'https://monev.maganghub.kemnaker.go.id';
+    private const HOSTS = ['account.kemnaker.go.id', 'monev.maganghub.kemnaker.go.id', 'monev-api.maganghub.kemnaker.go.id'];
     private CurlHandle $http;
     private string $token;
 
@@ -22,10 +23,13 @@ final class MagangHub
     {
         for ($hop = 0; $hop < 8; $hop++) {
             $parts = parse_url($url);
+            // Server SSO kadang mengembalikan alamat http:// untuk domainnya sendiri; selalu naikkan ke https.
+            if (($parts['scheme'] ?? '') === 'http' && (($parts['port'] ?? 80) === 80) && in_array($parts['host'] ?? '', self::HOSTS, true)) {
+                $url = 'https://' . substr($url, 7);
+                $parts = parse_url($url);
+            }
             if (($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass'])
-                || ($parts['port'] ?? 443) !== 443 || !in_array($parts['host'] ?? '', [
-                    'account.kemnaker.go.id', 'monev.maganghub.kemnaker.go.id', 'monev-api.maganghub.kemnaker.go.id',
-                ], true)) throw new RuntimeException('Tujuan SSO tidak valid: ' . ($parts['scheme'] ?? '?') . '://' . ($parts['host'] ?? '?') . ':' . ($parts['port'] ?? 443));
+                || ($parts['port'] ?? 443) !== 443 || !in_array($parts['host'] ?? '', self::HOSTS, true)) throw new RuntimeException('Tujuan SSO tidak valid: ' . ($parts['scheme'] ?? '?') . '://' . ($parts['host'] ?? '?') . ':' . ($parts['port'] ?? 443));
             curl_setopt($this->http, CURLOPT_URL, $url);
             curl_setopt($this->http, CURLOPT_HTTPHEADER, $headers);
             if ($body === null) curl_setopt($this->http, CURLOPT_HTTPGET, true);
