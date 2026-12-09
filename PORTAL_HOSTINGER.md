@@ -32,17 +32,17 @@ Unggah keenam berkas publik tersebut bersama-sama agar formulir, pilihan tema, d
 
 ### Cara cepat lewat SSH (disarankan)
 
-Langkah 2 dan 3 bisa diganti skrip `deploy/hostinger.sh`. Jalankan di server:
+Seluruh repo ditaruh langsung di `public_html` seperti deploy biasa. `.htaccess` di root repo hanya mengizinkan `index.php`, CSS, JS, dan gambar; berkas lain (termasuk `.git` dan `portal/config.php`) dijawab 403. Pastikan domain memakai server yang membaca `.htaccess`, lalu uji dengan membuka `/portal/config.php` yang harus menghasilkan 403.
 
 ```sh
-git clone https://github.com/ranggamuktii/auto-absen-maganghub.git ~/apps/auto-absen-maganghub
-cd ~/apps/auto-absen-maganghub
-sh deploy/hostinger.sh update   # salin berkas ke public_html dan portal
+cd ~/domains/NAMA_DOMAIN/public_html
+git clone https://github.com/ranggamuktii/auto-absen-maganghub.git .   # jika folder kosong
+# atau: sh deploy/hostinger.sh update (mengisi folder yang sudah berisi berkas)
 sh deploy/hostinger.sh init     # buat portal/config.php (kata sandi DB diketik sendiri)
 sh deploy/hostinger.sh check    # periksa ekstensi PHP, koneksi DB, dan tabel
 ```
 
-Untuk domain lain: `DOMAIN_DIR=$HOME/domains/DOMAIN_LAIN sh deploy/hostinger.sh update`.
+Jalur cron: `domains/NAMA_DOMAIN/public_html/portal/cron.php`.
 
 ## 3. Hubungkan aplikasi
 
@@ -72,6 +72,6 @@ Jika berpindah dari instalasi sebelumnya, nonaktifkan pemicu absensi lama untuk 
 
 ## Memperbarui portal
 
-Dengan SSH: `cd ~/apps/auto-absen-maganghub && sh deploy/hostinger.sh update`. Tidak ada proses yang perlu di-restart: PHP memakai berkas baru pada permintaan berikutnya, dan cron memakai kode terbaru pada putaran berikutnya.
+Dengan SSH: `cd ~/domains/NAMA_DOMAIN/public_html && sh deploy/hostinger.sh update` (atau `git pull`). Tidak ada proses yang perlu di-restart: PHP memakai berkas baru pada permintaan berikutnya, dan cron memakai kode terbaru pada putaran berikutnya. `portal/config.php` tidak ikut Git sehingga tidak tertimpa.
 
-Secara manual: cadangkan database dan konfigurasi privat. Unggah berkas publik dan kode PHP versi baru dengan mempertahankan `portal/config.php` serta kunci yang sedang digunakan. Impor skema awal hanya saat membuat database baru. Setelah pembaruan, periksa kembali login, penyimpanan draf, dan cron.
+Secara manual: cadangkan database dan konfigurasi privat, unggah berkas versi baru dengan mempertahankan `portal/config.php` dan kunci yang sedang digunakan. Impor skema awal hanya saat membuat database baru. Setelah pembaruan, periksa kembali login, penyimpanan draf, dan cron.
