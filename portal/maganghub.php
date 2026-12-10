@@ -9,6 +9,7 @@ final class MagangHub
     private const HOSTS = ['account.kemnaker.go.id', 'monev.maganghub.kemnaker.go.id', 'monev-api.maganghub.kemnaker.go.id'];
     private CurlHandle $http;
     private string $token;
+    public array $profile = [];
 
     public function __construct()
     {
@@ -73,7 +74,8 @@ final class MagangHub
         $this->token = $data['access_token'] ?? $data['data']['access_token'] ?? '';
         if (!$this->token) throw new RuntimeException('Token kosong.');
         $profile = $this->api('/users/me');
-        $id = ($profile['data'] ?? $profile)['id'] ?? null;
+        $this->profile = $profile['data'] ?? $profile;
+        $id = $this->profile['id'] ?? null;
         if ((!is_int($id) && !is_string($id)) || trim((string)$id) === '' || strlen((string)$id) > 128) {
             throw new RuntimeException('Identitas peserta tidak tersedia.');
         }

@@ -38,7 +38,7 @@ mkdir($tmp,0700);
 $admin = new PDO($dsn,$user,$password);
 $admin->exec("CREATE DATABASE `$dbName`");
 try {
-    foreach (['bootstrap','reports','maganghub','cron'] as $file) copy(__DIR__."/../portal/$file.php", "$tmp/$file.php");
+    foreach (['bootstrap','reports','maganghub','auto','cron'] as $file) copy(__DIR__."/../portal/$file.php", "$tmp/$file.php");
     $settings = ['dsn'=>$dsn.';dbname='.$dbName,'user'=>$user,'password'=>$password,'key'=>base64_encode(random_bytes(32))];
     file_put_contents("$tmp/config.php", '<?php return '.var_export($settings,true).';');
     require "$tmp/reports.php";

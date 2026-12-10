@@ -1,0 +1,181 @@
+<?php
+declare(strict_types=1);
+// API JSON untuk tampilan di public/ (pengganti main.py di Hostinger).
+
+const AUTH_COOKIE = 'aa_auth';
+
+function respond(array $data, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function setAuthCookie(string $value, int $expires): void
+{
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    setcookie(AUTH_COOKIE, $value, ['expires'=>$expires, 'path'=>'/', 'secure'=>$https, 'httponly'=>true, 'samesite'=>'Strict']);
+}
+
+/** Kredensial hanya ada di cookie terenkripsi; browser tidak menyimpan kata sandi. */
+function currentUser(): array
+{
+    try {
+        [$id, $secret] = explode('.', (string)($_COOKIE[AUTH_COOKIE] ?? ''), 2) + [1 => ''];
+        $owner = (string)base64_decode($id, true);
+        [$username, $password, $expires] = unseal($secret, "cookie:$owner");
+        if ($expires > time()) return [$owner, $username, $password];
+    } catch (Throwable) {}
+    respond(['status'=>false, 'need_login'=>true, 'message'=>'Sesi berakhir. Silakan masuk kembali.'], 401);
+}
+
+function connectHub(string $owner, string $username, string $password): MagangHub
+{
+    $hub = new MagangHub();
+    if ($hub->login($username, $password) !== $owner) throw new RuntimeException('Akun tidak cocok.');
+    return $hub;
+}
+
+function profileData(array $raw): array
+{
+    $photo = (string)($raw['photo_url'] ?? $raw['photo'] ?? $raw['avatar'] ?? '');
+    if (str_starts_with($photo, '/')) $photo = 'https://monev.maganghub.kemnaker.go.id' . $photo;
+    return [
+        'name' => $raw['name'] ?? $raw['full_name'] ?? '',
+        'photo_url' => $photo,
+        'mitra_name' => $raw['internship_company'] ?? '',
+        'position' => $raw['job_role'] ?? '',
+        'company_latitude' => $raw['internship_location_latitude'] ?? null,
+        'company_longitude' => $raw['internship_location_longitude'] ?? null,
+    ];
+}
+
+function preferences(string $owner): array
+{
+    $row = query('SELECT settings, auto_absen FROM users WHERE participant=?', [$owner])->fetch();
+    // Pengguna baru: otomatis nonaktif sampai disimpan sendiri.
+    if (!$row) return ['user_auto_absen'=>false];
+    $s = json_decode($row['settings'], true, 8, JSON_THROW_ON_ERROR);
+    $out = ['user_auto_absen'=>(bool)$row['auto_absen']];
+    foreach (['location','latitude','longitude','clock_in_time','activity_log','lesson_learned','obstacles'] as $key) {
+        $out["user_$key"] = $s[$key] ?? null;
+    }
+    return $out;
+}
+
+/** Validasi isian form. $complete = wajib siap dikirim ke MagangHub. */
+function readSettings(array $input, bool $complete): array
+{
+    $out = [];
+    foreach (FIELDS as $key => $label) {
+        $value = $input[$key] ?? '';
+        if (!is_scalar($value)) throw new DomainException("Isian $label tidak valid.");
+        $value = trim((string)$value);
+        if (mb_strlen($value) > ($key === 'location' ? 250 : 5000)) throw new DomainException("Isian $label terlalu panjang.");
+        if ($complete && $value === '') throw new DomainException("Isi $label terlebih dahulu.");
+        if (in_array($key, ['latitude','longitude'], true) && $value !== '') {
+            if (!is_numeric($value) || abs((float)$value) > ($key === 'latitude' ? 90 : 180)) {
+                throw new DomainException("Koordinat $label tidak valid.");
+            }
+            $value = (float)$value;
+        }
+        $out[$key] = $value;
+    }
+    if ($complete && mb_strlen($out['activity_log']) < 100) throw new DomainException('Aktivitas minimal 100 karakter.');
+    $time = $input['clock_in_time'] ?? '13:30';
+    if (!is_string($time) || !preg_match('/^(?:1[3-9]:[0-5][0-9]|20:00)$/D', $time)) {
+        throw new DomainException('Pilih jam antara 13:00 dan 20:00 WIB.');
+    }
+    $out['clock_in_time'] = $time;
+    return $out;
+}
+
+function saveSettings(string $owner, string $username, string $password, array $input): void
+{
+    $auto = !empty($input['auto_absen']);
+    $s = readSettings($input, $auto);
+    query('INSERT INTO users (participant, settings, auto_absen, clock_time, credential) VALUES (?,?,?,?,?)
+        ON DUPLICATE KEY UPDATE settings=VALUES(settings), auto_absen=VALUES(auto_absen),
+        clock_time=VALUES(clock_time), credential=VALUES(credential), attempts=0',
+        [$owner, json_encode($s, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), (int)$auto, $s['clock_in_time'],
+            $auto ? seal([$username, $password], $owner) : null]);
+}
+
+function handleApi(string $endpoint): never
+{
+    try {
+        // Header khusus tidak bisa dikirim lintas situs tanpa izin CORS: pelindung CSRF.
+        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') respond(['status'=>false, 'message'=>'Permintaan ditolak.'], 403);
+        $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+        if (in_array($endpoint, ['login','logout','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
+        $input = $post ? json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true) : [];
+        if (!is_array($input)) $input = [];
+
+        if ($endpoint === 'logout') {
+            setAuthCookie('', 1);
+            respond(['status'=>true]);
+        }
+        if ($endpoint === 'login') {
+            $name = $input['username'] ?? '';
+            $pass = $input['password'] ?? '';
+            if (!is_string($name) || !is_string($pass) || trim($name) === '' || $pass === '' || strlen($name)>254 || strlen($pass)>1024) {
+                throw new DomainException('Periksa kembali nama pengguna dan kata sandi.');
+            }
+            $name = trim($name);
+            limitLogin($_SERVER['REMOTE_ADDR'], $name);
+            $hub = new MagangHub();
+            try { $owner = $hub->login($name, $pass); }
+            catch (Throwable $e) {
+                error_log('Login SSO gagal: ' . $e->getMessage());
+                throw new DomainException('Gagal masuk. Periksa akun SIAPkerja atau coba lagi saat SSO tersedia.');
+            }
+            $remember = !empty($input['remember']);
+            $expires = time() + ($remember ? 30 * 86400 : 28800);
+            setAuthCookie(base64_encode($owner) . '.' . seal([$name, $pass, $expires], "cookie:$owner"), $remember ? $expires : 0);
+            // Perbarui kata sandi tersimpan untuk absen otomatis.
+            query('UPDATE users SET credential=? WHERE participant=? AND auto_absen=1', [seal([$name, $pass], $owner), $owner]);
+            respond(['status'=>true, 'session'=>true, 'profile'=>profileData($hub->profile)]);
+        }
+
+        [$owner, $username, $password] = currentUser();
+        switch ($endpoint) {
+            case 'status':
+                $hub = connectHub($owner, $username, $password);
+                respond(['status'=>true, 'db_connected'=>true, 'profile'=>profileData($hub->profile),
+                    'preferences'=>preferences($owner), 'is_attended'=>attended($hub, $owner, date('Y-m-d'))]);
+
+            case 'save_settings':
+                saveSettings($owner, $username, $password, $input);
+                respond(['status'=>true, 'message'=>'Pengaturan tersimpan.']);
+
+            case 'trigger':
+                $s = readSettings($input, true);
+                unset($s['clock_in_time']);
+                $state = deliver([
+                    'work_date'=>date('Y-m-d'), 'participant'=>$owner,
+                    'credential'=>seal([$username, $password], $owner),
+                    'payload'=>json_encode($s, JSON_THROW_ON_ERROR),
+                ], new MagangHub(), '23:59');
+                [$result, $message] = outcome($state);
+                recordRun($owner, $result, $message);
+                respond(['status'=>$result !== 'FAILED', 'message'=>$message], $result === 'FAILED' ? 502 : 200);
+
+            case 'logs':
+                respond(['status'=>true, 'logs'=>query('SELECT status, message, created_at FROM run_logs
+                    WHERE participant=? ORDER BY id DESC LIMIT 15', [$owner])->fetchAll()]);
+
+            case 'daily_logs':
+                $response = connectHub($owner, $username, $password)
+                    ->api('/daily-logs?' . http_build_query(['participant_id'=>$owner, 'limit'=>25]));
+                respond(['status'=>true, 'logs'=>$response['data'] ?? []]);
+        }
+        respond(['status'=>false, 'message'=>'Aksi tidak dikenal.'], 404);
+    } catch (DomainException $e) {
+        // Login membaca field status; endpoint lain membaca kode HTTP.
+        respond(['status'=>false, 'message'=>$e->getMessage()], http_response_code() === 429 || $endpoint === 'login' ? 200 : 422);
+    } catch (Throwable $e) {
+        error_log("API $endpoint gagal: " . $e->getMessage());
+        respond(['status'=>false, 'message'=>'Server belum dapat melayani permintaan. Coba lagi.'], 503);
+    }
+}

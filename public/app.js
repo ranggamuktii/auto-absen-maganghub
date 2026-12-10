@@ -1,6 +1,7 @@
 (()=>{
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const AK='maganghub_auth_session',SK='maganghub_user_suggestions',CRON='13:30',DEF={location:'Karawang',latitude:-6.370891,longitude:107.272352};
+const AK='maganghub_auth_session',SK='maganghub_user_suggestions',DEF={location:'Karawang',latitude:-6.370891,longitude:107.272352};
+let CRON='13:30';
 const themeButtons=$$('.tsw');
 function showTheme(){
   const night=document.documentElement.dataset.theme==='night';
@@ -63,7 +64,7 @@ const api=(ep,o={})=>{
     return Promise.resolve({status:true});
   }
 
-  return fetch('/api/'+ep,{...o,headers:{'Content-Type':'application/json',...(auth?{'X-Auth-Username':auth.username,'X-Auth-Password':auth.password}:{}),...o.headers}}).then(async r=>{
+  return fetch('/api/'+ep,{...o,headers:{'Content-Type':'application/json','X-Requested-With':'fetch',...(auth&&auth.password?{'X-Auth-Username':auth.username,'X-Auth-Password':auth.password}:{}),...o.headers}}).then(async r=>{
     let d=null;try{d=await r.json()}catch(e){}
     if(r.status===401){expire();throw Object.assign(new Error('Sesi berakhir'),{code:401})}
     if(!r.ok)throw Object.assign(new Error(d&&d.message||'Server error ('+r.status+')'),{output:d&&d.output});
@@ -208,9 +209,10 @@ $('#fl').addEventListener('submit',e=>{
   if(!password){setErr('Isi kata sandi.');$('#lp').focus();return}
   if(!navigator.onLine){setErr('Tidak ada koneksi internet.');return}
   setErr('');busy(b,true,'Menghubungkan ke SIAPkerja…');
-  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})}).then(r=>r.json()).then(res=>{
+  fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({username,password,remember:$('#rm').checked})}).then(r=>r.json()).then(res=>{
     if(!res.status){setErr(res.message||'Login gagal. Periksa email dan kata sandi.');return}
-    auth={username,password};
+    // Server PHP memakai cookie sesi, jadi kata sandi tidak disimpan di browser.
+    auth=res.session?{username}:{username,password};
     try{const l=JSON.parse(localStorage.getItem(SK)||'[]').filter(u=>u!==username);l.unshift(username);localStorage.setItem(SK,JSON.stringify(l.slice(0,5)))}catch(x){}
     if($('#rm').checked)localStorage.setItem(AK,JSON.stringify(auth));else{sessionStorage.setItem(AK,JSON.stringify(auth));localStorage.removeItem(AK)}
     dash(username,res.profile);
@@ -247,6 +249,7 @@ $('#out').onclick=async()=>{
     if(c===true){const d=data();if(!d)return;try{await api('save_settings',{method:'POST',body:JSON.stringify(d)})}catch(e){if(e.code!==401){toast('Gagal menyimpan. Perubahan belum disimpan.','err');return}}}
     clearDraft();
   }
+  if(auth&&!auth.password&&!auth.is_local_bypass)await api('logout',{method:'POST'}).catch(()=>{});
   clear();login();toast('Anda sudah keluar.')};
 
 /* Status, level, riwayat */
@@ -261,12 +264,14 @@ function renderStatus(res,offline){
     $('#db').dataset.s=res.db_connected?'ok':'off';
     $('#dbt').textContent=res.db_connected?'Database terhubung':'Database belum terhubung'+(res.db_message?': '+res.db_message:'');
 
+    CRON=(res.preferences||{}).user_clock_in_time||'13:30';
+    const autoOn=(res.preferences||{}).user_auto_absen!==false;
     const bRun=$('#run');
     if(res.is_attended){
       hero('ok','Sudah absen hari ini','Presensi hari ini sudah tercatat. Sampai jumpa besok.');
       if(bRun){bRun.disabled=true;$('#runbox').hidden=true}
     }else{
-      hero('warn','Belum absen hari ini','Absen otomatis berjalan pukul '+CRON+' WIB, atau kirim sekarang.');
+      hero('warn','Belum absen hari ini',autoOn?'Absen otomatis berjalan pukul '+CRON+' WIB, atau kirim sekarang.':'Absen otomatis nonaktif. Kirim sekarang atau aktifkan di Pengaturan.');
       if(bRun){bRun.disabled=false;$('#runbox').hidden=false;bRun.innerHTML=ic('send')+'<span>Absen sekarang</span>'}
     }
     prof(res.profile);

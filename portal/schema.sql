@@ -17,3 +17,5 @@ CREATE TABLE login_limits (
     attempts INT UNSIGNED NOT NULL,
     INDEX (expires)
 ) ENGINE=InnoDB;
+
+-- Tabel users dan run_logs dibuat otomatis oleh portal/auto.php.

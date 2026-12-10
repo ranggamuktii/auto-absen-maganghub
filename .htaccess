@@ -4,6 +4,9 @@ RewriteEngine On
 RewriteCond %{HTTPS} off
 RewriteCond %{REMOTE_ADDR} !^(127.0.0.1|::1)$
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-RewriteRule ^public/(?:index\.html|DanovaMark-96\.webp|maganghub-logo\.png|manifest\.webmanifest|app\.css|app\.js|sw\.js)$ - [END]
-RewriteRule ^(?:index\.php|portal\.css|portal\.js|DanovaMark-96\.webp|maganghub-logo\.png)?$ - [END]
+RewriteRule ^(?:index\.html)?$ index.php [END]
+RewriteRule ^api/([a-z_]+)$ index.php?api=$1 [END,QSA]
+RewriteRule ^(app\.css|app\.js|sw\.js|manifest\.webmanifest|maganghub-logo\.png|DanovaMark-96\.webp)$ public/$1 [END]
+RewriteRule ^public/(?:DanovaMark-96\.webp|maganghub-logo\.png|manifest\.webmanifest|app\.css|app\.js|sw\.js)$ - [END]
+RewriteRule ^index\.php$ - [END]
 RewriteRule ^ - [F,END]

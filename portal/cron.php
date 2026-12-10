@@ -1,28 +1,37 @@
 <?php
 declare(strict_types=1);
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) { http_response_code(404); exit; }
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/maganghub.php';
+require_once __DIR__.'/auto.php';
 
-function deliver(array $row, object $client): string
+function attended(object $client, string $owner, string $date): bool
+{
+    $response = $client->api('/attendances?' . http_build_query([
+        'participant_id' => $owner, 'start_date' => $date, 'end_date' => $date,
+    ]));
+    if (!isset($response['data']) || !is_array($response['data']) || !array_is_list($response['data'])) {
+        throw new RuntimeException('Data absensi tidak terbaca.');
+    }
+    foreach ($response['data'] as $record) {
+        if (substr($record['date'] ?? '', 0, 10) === $date && (string)($record['participant_id'] ?? $owner) === $owner) return true;
+    }
+    return false;
+}
+
+function deliver(array $row, object $client, string $deadline = '20:00'): string
 {
     $date = $row['work_date'];
     $owner = $row['participant'];
     try {
         [$username, $password] = unseal($row['credential'], $owner);
         if ($client->login($username, $password) !== $owner) return 'failed';
-        $response = $client->api('/attendances?' . http_build_query([
-            'participant_id' => $owner, 'start_date' => $date, 'end_date' => $date,
-        ]));
-        if (!isset($response['data']) || !is_array($response['data']) || !array_is_list($response['data'])) return 'failed';
-        foreach ($response['data'] as $record) {
-            if (substr($record['date'] ?? '', 0, 10) === $date && (string)($record['participant_id'] ?? $owner) === $owner) return 'recorded';
-        }
+        if (attended($client, $owner, $date)) return 'recorded';
         $payload = json_decode($row['payload'], true, 8, JSON_THROW_ON_ERROR);
     } catch (Throwable) {
         return 'failed';
     }
-    if ($date !== date('Y-m-d') || date('H:i') > '20:00') return 'missed';
+    if ($date !== date('Y-m-d') || date('H:i') > $deadline) return 'missed';
     try {
         $result = $client->api('/attendances/with-daily-log', ['date'=>$date, 'status'=>'PRESENT'] + $payload);
         if (($result['success'] ?? true) === false || ($result['status'] ?? true) === false) return 'unknown';
@@ -58,6 +67,10 @@ function runQueue(callable $clientFactory): void
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
-    try { runQueue(fn() => new MagangHub()); }
+    try {
+        ensureTables();
+        runQueue(fn() => new MagangHub());
+        runAuto(fn() => new MagangHub());
+    }
     catch (Throwable) { fwrite(STDERR, "Antrean gagal dijalankan. Periksa database dan konfigurasi.\n"); exit(1); }
 }
