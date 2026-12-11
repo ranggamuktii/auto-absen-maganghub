@@ -36,15 +36,20 @@ function nationalHoliday(object $client, string $date): ?string
     return null;
 }
 
+function dueUsers(string $today, string $time): array
+{
+    return query('SELECT * FROM users WHERE auto_absen=1 AND credential IS NOT NULL AND clock_time<=?
+        AND (run_date IS NULL OR run_date<>?) ORDER BY clock_time, participant', [$time, $today])->fetchAll();
+}
+
 function runAuto(callable $clientFactory): void
 {
     $today = date('Y-m-d');
-    if ((int)date('N') > 5 || date('H:i') > '20:00') return;
-    $due = query('SELECT * FROM users WHERE auto_absen=1 AND credential IS NOT NULL AND clock_time<=?
-        AND (run_date IS NULL OR run_date<>?)', [date('H:i:s'), $today])->fetchAll();
+    if ((int)date('N') > 5) return;
+    $due = dueUsers($today, date('H:i:s'));
     foreach ($due as $user) {
         $owner = $user['participant'];
-        if (date('Y-m-d') !== $today || date('H:i') > '20:00') break;
+        if (date('Y-m-d') !== $today) break;
         // Klaim dulu supaya dua cron yang tumpang tindih tidak mengirim dua kali.
         $claim = query('UPDATE users SET run_date=? WHERE participant=? AND auto_absen=1 AND credential=? AND clock_time<=? AND (run_date IS NULL OR run_date<>?)',
             [$today, $owner, $user['credential'], date('H:i:s'), $today]);

@@ -367,3 +367,6 @@ input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--e)}
 body.kb .nav{display:none}
 body.kb .sv{bottom:calc(10px + env(safe-area-inset-bottom))}
 @media(max-width:380px){.sv{flex-wrap:wrap}.sv span{flex-basis:100%}}
+
+/* Keep the portal toggle when Edge also provides a password reveal button. */
+#lp::-ms-reveal { display: none; }

@@ -95,7 +95,7 @@ $value = static function (string $key, string $default = '') use ($form): string
                             </div>
                         <?php endif; ?>
                     </fieldset>
-                    <div id="fields"><label>Jam pengiriman (WIB)<input required type="time" name="clock_time" min="13:00" max="20:00" value="<?= $value('clock_time', '15:00') ?>"></label>
+                    <div id="fields"><label>Jam pengiriman (WIB)<input required type="time" name="clock_time" min="07:00" max="23:59" value="<?= $value('clock_time', '15:00') ?>"></label>
                     <div class="coordinates">
                         <?php foreach (['location', 'latitude', 'longitude'] as $key): ?>
                             <label><?= h(FIELDS[$key]) ?><input name="<?= $key ?>" maxlength="250" value="<?= $value($key) ?>"></label>

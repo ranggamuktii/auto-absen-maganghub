@@ -116,7 +116,7 @@ function data(){
   const r=raw(),a=+r.latitude,o=+r.longitude,[h,m]=r.clock_in_time.split(':').map(Number);let e='';
   if(!r.location)e='Isi nama lokasi presensi.';
   else if(r.latitude===''||r.longitude===''||!isFinite(a)||!isFinite(o)||Math.abs(a)>90||Math.abs(o)>180)e='Koordinat tidak valid. Latitude -90 sampai 90, longitude -180 sampai 180.';
-  else if(h<13||h*60+m>1200)e='Jam absen bot harus antara 13:00 dan 20:00 WIB.';
+  else if(h<7||h>23||m<0||m>59)e='Jam absen bot harus antara 07:00 dan 23:59 WIB.';
   else if(r.activity_log&&r.activity_log.length<100)e=`Aktivitas hari ini minimal 100 karakter (saat ini ${r.activity_log.length} karakter).`;
   else if(r.activity_log&&r.activity_log.length>5000)e='Aktivitas hari ini maksimal 5000 karakter.';
   if(e){const bad=['#il','#ia','#io'].find(s=>chk(s));if(bad){$(bad).focus();$(bad).scrollIntoView({block:'center',behavior:'smooth'})}else if(/Aktivitas/.test(e)){$('#a1').focus()}toast(e,'err');return null}
@@ -484,19 +484,19 @@ if('IntersectionObserver' in window){
   const spy=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting)$$('.nav a').forEach(a=>{const on=a.hash==='#'+x.target.id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}),{rootMargin:'-40% 0px -50% 0px'});
   ['#home','#set','#log'].forEach(s=>spy.observe($(s)))}
 
-/* Jam picker: jam 13-20, menit per 5 */
+/* Jam picker: 07:00-23:59 WIB */
 const pad=n=>String(n).padStart(2,'0'),tpm=$('#tpm'),tpb=$('#tpb');let tH=13,tM=30;
 $('#tpq').innerHTML=['15:00','16:00','17:00'].map(t=>`<button type="button" data-q="${t}">${t}</button>`).join('');
-$('#tph').innerHTML=[13,14,15,16,17,18,19,20].map(h=>`<button type="button" data-hr="${h}">${pad(h)}</button>`).join('');
-$('#tpn').innerHTML=Array.from({length:12},(_,i)=>`<button type="button" data-mn="${i*5}">${pad(i*5)}</button>`).join('');
+$('#tph').innerHTML=Array.from({length:17},(_,i)=>7+i).map(h=>`<button type="button" data-hr="${h}">${pad(h)}</button>`).join('');
+$('#tpn').innerHTML=Array.from({length:60},(_,i)=>`<button type="button" data-mn="${i}">${pad(i)}</button>`).join('');
 function setT(v){const[h,m]=v.split(':').map(Number);tH=h;tM=m;$('#it').value=v;$('#tpv').textContent=v;
-  $$('#tpm button').forEach(b=>{const d=b.dataset;b.classList.toggle('on',d.q?d.q===v:d.hr?+d.hr===tH:+d.mn===tM);if(d.mn)b.disabled=tH===20&&+d.mn>0})}
+  $$('#tpm button').forEach(b=>{const d=b.dataset;b.classList.toggle('on',d.q?d.q===v:d.hr?+d.hr===tH:+d.mn===tM)})}
 function tpo(on){tpm.hidden=!on;tpb.setAttribute('aria-expanded',on);if(!on)return;
   $$('#tpm .tpc').forEach(c=>{const o=c.querySelector('.on');if(o)c.scrollTop=o.offsetTop-(c.clientHeight-o.offsetHeight)/2});
   tpm.scrollIntoView({block:'nearest',behavior:'smooth'})}
 tpb.onclick=()=>tpo(tpm.hidden);
 tpm.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
-  if(d.q)setT(d.q);else if(d.hr){const h=+d.hr;setT(pad(h)+':'+pad(h===20?0:tM))}else setT(pad(tH)+':'+pad(+d.mn));sync()});
+  if(d.q)setT(d.q);else if(d.hr){const h=+d.hr;setT(pad(h)+':'+pad(tM))}else setT(pad(tH)+':'+pad(+d.mn));sync()});
 document.addEventListener('click',e=>{if(!tpm.hidden&&!e.target.closest('#tp'))tpo(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tpm.hidden){tpo(false);tpb.focus()}});
 setT('13:30');
@@ -529,7 +529,7 @@ const steps=[
  {el:'#hero',i:'home',t:'Cek status hari ini',d:'Kartu ini menunjukkan apakah presensi hari ini sudah tercatat. Tombol Absen sekarang mengirim presensi secara manual.'},
  {el:'#set .grp:nth-of-type(1)',i:'pin',t:'Isi lokasi presensi',d:'Tulis nama lokasi dan koordinatnya. Tombol Lokasi saat ini atau Titik kantor mengisinya otomatis.'},
  {el:'#set .grp:nth-of-type(2)',i:'note',t:'Tulis catatan harian',d:'Isi aktivitas, hal yang dipelajari, dan kendala. Aktivitas minimal 100 karakter.'},
- {el:'#set .grp:nth-of-type(3)',i:'repeat',t:'Aktifkan absen otomatis',d:'Pilih jam pengambilalihan antara 13:00 dan 20:00 WIB. Tekan Simpan setelah selesai mengubah.'},
+ {el:'#set .grp:nth-of-type(3)',i:'repeat',t:'Aktifkan absen otomatis',d:'Pilih jam pengambilalihan antara 07:00 dan 23:59 WIB. Tekan Simpan setelah selesai mengubah.'},
  {el:'#log',i:'list',t:'Pantau riwayat',d:'Lihat hasil eksekusi bot dan logbook resmi MagangHub. Ketuk satu entri untuk membaca isinya.'}
 ];
 let n=0;

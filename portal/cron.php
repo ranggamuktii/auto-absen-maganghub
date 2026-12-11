@@ -19,7 +19,7 @@ function attended(object $client, string $owner, string $date): bool
     return false;
 }
 
-function deliver(array $row, object $client, string $deadline = '20:00'): string
+function deliver(array $row, object $client, string $deadline = '23:59'): string
 {
     $date = $row['work_date'];
     $owner = $row['participant'];
@@ -50,10 +50,10 @@ function runQueue(callable $clientFactory): void
     $today = date('Y-m-d');
     query('DELETE FROM login_limits WHERE expires < ?', [time()]);
     query("UPDATE reports SET state='missed',credential=NULL WHERE state='queued' AND
-        (work_date < ? OR (work_date=? AND ? > '20:00'))", [$today,$today,date('H:i')]);
+        work_date < ?", [$today]);
     query("UPDATE reports SET state='unknown',credential=NULL WHERE state='processing'
         AND updated_at < CURRENT_TIMESTAMP - INTERVAL 10 MINUTE");
-    while (date('Y-m-d') === $today && date('H:i') <= '20:00') {
+    while (date('Y-m-d') === $today) {
         $row = query("SELECT * FROM reports WHERE work_date=? AND state='queued' AND clock_time<=?
             ORDER BY clock_time, participant LIMIT 1", [$today,date('H:i:s')])->fetch();
         if (!$row) break;

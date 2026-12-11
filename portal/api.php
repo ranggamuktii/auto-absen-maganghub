@@ -119,8 +119,8 @@ function readSettings(array $input, bool $complete): array
     }
     if ($complete && mb_strlen($out['activity_log']) < 100) throw new DomainException('Aktivitas minimal 100 karakter.');
     $time = $input['clock_in_time'] ?? '13:30';
-    if (!is_string($time) || !preg_match('/^(?:1[3-9]:[0-5][0-9]|20:00)$/D', $time)) {
-        throw new DomainException('Pilih jam antara 13:00 dan 20:00 WIB.');
+    if (!is_string($time) || !preg_match('/^(?:0[7-9]|1[0-9]|2[0-3]):[0-5][0-9]$/D', $time)) {
+        throw new DomainException('Pilih jam antara 07:00 dan 23:59 WIB.');
     }
     $out['clock_in_time'] = $time;
     return $out;

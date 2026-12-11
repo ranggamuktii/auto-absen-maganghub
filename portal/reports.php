@@ -34,11 +34,8 @@ function saveReports(string $owner, string $secret, array $input): void
     $dates = array_unique($dates);
     sort($dates);
     $time = $input['clock_time'] ?? '';
-    if (!is_string($time) || !preg_match('/^(?:1[3-9]:[0-5][0-9]|20:00)$/D', $time)) {
-        throw new DomainException('Pilih jam antara 13.00 dan 20.00 WIB.');
-    }
-    if ($state === 'queued' && in_array($options[0], $dates, true) && date('H:i') > '20:00') {
-        throw new DomainException('Waktu absensi hari ini sudah berakhir.');
+    if (!is_string($time) || !preg_match('/^(?:0[7-9]|1[0-9]|2[0-3]):[0-5][0-9]$/D', $time)) {
+        throw new DomainException('Pilih jam antara 07.00 dan 23.59 WIB.');
     }
     $payload = [];
     foreach (FIELDS as $key => $label) {

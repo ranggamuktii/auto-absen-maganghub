@@ -48,6 +48,24 @@ try {
     db()->exec(file_get_contents(__DIR__.'/../portal/upgrade.sql'));
     query("INSERT INTO legacy_attendance (legacy_log_id,username,log_date,status,message,created_at)
         VALUES (1,'alice',CURRENT_DATE,'SUCCESS','lama',NOW()),(2,'bob',CURRENT_DATE,'FAILED','lama',NOW())");
+    // A distinct minute every ten minutes, spanning 07:00 to 23:30.
+    $workday = '2026-12-11';
+    for ($i = 0; $i < 100; $i++) {
+        $minutes = 420 + 10 * $i;
+        $scheduled = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+        query('INSERT INTO users (participant,settings,auto_absen,clock_time,credential) VALUES (?,?,?,?,?)',
+            ["scheduled-$i", '{}', 1, $scheduled, 'fixture']);
+    }
+    check(dueUsers($workday, '06:59:59') === [], 'No premature attendance.');
+    for ($i = 0; $i < 100; $i++) {
+        $minutes = 420 + 10 * $i;
+        $now = sprintf('%02d:%02d:00', intdiv($minutes, 60), $minutes % 60);
+        $due = dueUsers($workday, $now);
+        check(array_column($due, 'participant') === ["scheduled-$i"], 'Independent participant schedule.');
+        query('UPDATE users SET run_date=? WHERE participant=?', [$workday, $due[0]['participant']]);
+    }
+    foreach (['07:00','23:59'] as $time) check(readSettings(['clock_in_time'=>$time], false)['clock_in_time'] === $time, 'Schedule boundary.');
+    foreach (['00:00','06:59','24:00'] as $time) refused(fn()=>readSettings(['clock_in_time'=>$time], false));
     $token = createSession('alice','alice','example',time()+3600);
     $_COOKIE[AUTH_COOKIE] = $token;
     check(currentUser() === ['alice','alice','example'], 'Session lookup.');
@@ -79,32 +97,28 @@ try {
     refused(fn()=>limitLogin('127.0.0.1','alice'));
 
     // Place a due fixture independently of the current hour and exercise overlapping workers.
-    if (date('H:i') <= '20:00') {
-        $due = query("SELECT * FROM reports WHERE participant='alice' AND work_date=?",[$third])->fetch();
-        $due['work_date'] = $today;
-        $alreadyRecorded = new class extends FixtureHub {
-            public function api(string $path, ?array $payload = null): array {
-                if ($payload !== null) throw new LogicException('Duplicate POST.');
-                return ['data'=>[['date'=>date('Y-m-d'), 'participant_id'=>'alice']]];
-            }
-        };
-        check(deliver($due, $alreadyRecorded) === 'recorded','Existing remote attendance.');
-        $unconfirmed = new class extends FixtureHub {
-            public function api(string $path, ?array $payload = null): array {
-                if ($payload !== null) throw new RuntimeException('Connection lost after POST.');
-                return ['data'=>[]];
-            }
-        };
-        check(deliver($due, $unconfirmed) === 'unknown','Ambiguous POST outcome.');
-        query("UPDATE reports SET work_date=?,clock_time='00:00' WHERE participant='alice' AND work_date=?",[$today,$third]);
-        $workers = [];
-        for ($i=0; $i<2; $i++) $workers[] = proc_open([PHP_BINARY,__FILE__,'worker',$tmp],[], $pipes);
-        foreach ($workers as $worker) check(proc_close($worker) === 0,'Worker failed.');
-        check((int)query('SELECT COUNT(*) FROM deliveries')->fetchColumn() === 1,'Exactly one POST expected.');
-        check(query("SELECT state FROM reports WHERE participant='alice' AND work_date=?",[$today])->fetchColumn() === 'sent','Expected receipt.');
-    } else {
-        echo "Due-worker check skipped after 20.00 WIB.\n";
-    }
+    $due = query("SELECT * FROM reports WHERE participant='alice' AND work_date=?",[$third])->fetch();
+    $due['work_date'] = $today;
+    $alreadyRecorded = new class extends FixtureHub {
+        public function api(string $path, ?array $payload = null): array {
+            if ($payload !== null) throw new LogicException('Duplicate POST.');
+            return ['data'=>[['date'=>date('Y-m-d'), 'participant_id'=>'alice']]];
+        }
+    };
+    check(deliver($due, $alreadyRecorded) === 'recorded','Existing remote attendance.');
+    $unconfirmed = new class extends FixtureHub {
+        public function api(string $path, ?array $payload = null): array {
+            if ($payload !== null) throw new RuntimeException('Connection lost after POST.');
+            return ['data'=>[]];
+        }
+    };
+    check(deliver($due, $unconfirmed) === 'unknown','Ambiguous POST outcome.');
+    query("UPDATE reports SET work_date=?,clock_time='00:00' WHERE participant='alice' AND work_date=?",[$today,$third]);
+    $workers = [];
+    for ($i=0; $i<2; $i++) $workers[] = proc_open([PHP_BINARY,__FILE__,'worker',$tmp],[], $pipes);
+    foreach ($workers as $worker) check(proc_close($worker) === 0,'Worker failed.');
+    check((int)query('SELECT COUNT(*) FROM deliveries')->fetchColumn() === 1,'Exactly one POST expected.');
+    check(query("SELECT state FROM reports WHERE participant='alice' AND work_date=?",[$today])->fetchColumn() === 'sent','Expected receipt.');
     echo "Portal integration checks passed.\n";
 } finally {
     $admin->exec("DROP DATABASE `$dbName`");
