@@ -224,13 +224,14 @@ function handleApi(string $endpoint): never
             case 'trigger':
                 $s = readSettings($input, true);
                 unset($s['clock_in_time']);
+                $reason = null;
                 $state = deliver([
                     'work_date'=>date('Y-m-d'), 'participant'=>$owner,
                     'credential'=>seal([$username, $password], $owner),
                     'payload'=>json_encode($s, JSON_THROW_ON_ERROR),
-                ], new MagangHub(), '23:59');
+                ], new MagangHub(), '23:59', $reason);
                 [$result, $message] = outcome($state);
-                recordRun($owner, $result, $message);
+                recordRun($owner, $result, withReason($message, $reason));
                 respond(['status'=>$result !== 'FAILED', 'message'=>$message], $result === 'FAILED' ? 502 : 200);
 
             case 'logs':

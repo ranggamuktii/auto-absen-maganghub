@@ -19,16 +19,17 @@ function attended(object $client, string $owner, string $date): bool
     return false;
 }
 
-function deliver(array $row, object $client, string $deadline = '23:59'): string
+function deliver(array $row, object $client, string $deadline = '23:59', ?string &$reason = null): string
 {
     $date = $row['work_date'];
     $owner = $row['participant'];
     try {
         [$username, $password] = unseal($row['credential'], $owner);
-        if ($client->login($username, $password) !== $owner) return 'failed';
+        if ($client->login($username, $password) !== $owner) throw new RuntimeException('Akun tidak cocok.');
         if (attended($client, $owner, $date)) return 'recorded';
         $payload = json_decode($row['payload'], true, 8, JSON_THROW_ON_ERROR);
-    } catch (Throwable) {
+    } catch (Throwable $e) {
+        $reason = failureReason($e);
         return 'failed';
     }
     if ($date !== date('Y-m-d') || date('H:i') > $deadline) return 'missed';

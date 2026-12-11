@@ -88,6 +88,27 @@ try {
     check(query('SELECT participant FROM legacy_attendance WHERE legacy_log_id=2')->fetchColumn() === null,
         'Other usernames stay pending.');
     db()->exec('CREATE TABLE deliveries (work_date DATE)');
+    $down = new class extends FixtureHub {
+        public function login(string $username, string $password): string { throw new RuntimeException('Koneksi putus.'); }
+    };
+    query('UPDATE users SET auto_absen=0');
+    query('INSERT INTO users (participant,settings,auto_absen,clock_time,credential) VALUES (?,?,?,?,?)',
+        ['dave', '{}', 1, '00:00', seal(['dave','example'], 'dave')]);
+    $isDue = fn(int $offset) => array_column(dueUsers(date('Y-m-d'), date('H:i:s', time() + $offset)), 'participant') === ['dave'];
+    if ((int)date('N') <= 5 && date('H:i') > '00:20' && date('H:i') < '23:40') {
+        runAuto(fn() => $down);
+        check(query("SELECT message FROM run_logs WHERE participant='dave'")->fetchColumn()
+            === "Otomatis: Gagal sebelum pengiriman\nKoneksi putus.", 'Failure reason recorded.');
+        check(!$isDue(0) && !$isDue(14 * 60) && $isDue(16 * 60), 'Retry waits 15 minutes.');
+        for ($i = 0; $i < 2; $i++) {
+            query("UPDATE run_logs SET created_at=created_at - INTERVAL 16 MINUTE WHERE participant='dave'");
+            runAuto(fn() => $down);
+        }
+        query("UPDATE run_logs SET created_at=created_at - INTERVAL 16 MINUTE WHERE participant='dave'");
+        check(query("SELECT run_date FROM users WHERE participant='dave'")->fetchColumn() === date('Y-m-d'), 'Three attempts at most.');
+    } else {
+        echo "Retry checks skipped: weekend or near midnight.\n";
+    }
     [$today,$next,$third] = dateOptions();
     $secret = seal(['alice','example'], 'alice');
     $form = ['dates'=>[$next,$third],'clock_time'=>'15:00','mode'=>'queued','location'=>'Kantor',

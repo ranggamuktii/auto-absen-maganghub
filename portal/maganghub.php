@@ -37,12 +37,13 @@ final class MagangHub
             else curl_setopt($this->http, CURLOPT_POSTFIELDS, json_encode($body, JSON_THROW_ON_ERROR));
             $result = curl_exec($this->http);
             $status = curl_getinfo($this->http, CURLINFO_RESPONSE_CODE);
-            if ($result === false) throw new RuntimeException('Koneksi ke MagangHub gagal.');
+            $where = $parts['host'] . ($parts['path'] ?? ''); // Tanpa query: berisi code dan state SSO.
+            if ($result === false) throw new RuntimeException('Koneksi ke MagangHub gagal (' . curl_strerror(curl_errno($this->http)) . ") di $where");
             if ($status >= 300 && $status < 400 && $body === null && !$headers) {
                 $url = curl_getinfo($this->http, CURLINFO_REDIRECT_URL);
                 continue;
             }
-            if ($status < 200 || $status >= 300) throw new RuntimeException('Permintaan MagangHub gagal.');
+            if ($status < 200 || $status >= 300) throw new RuntimeException("Permintaan MagangHub ditolak (HTTP $status) di $where");
             return [$result, $url];
         }
         throw new RuntimeException('Redirect SSO berulang.');
@@ -50,6 +51,8 @@ final class MagangHub
 
     public function login(string $username, string $password): string
     {
+        // Selalu mulai dari sesi kosong: dengan cookie lama, SSO tidak menampilkan form login lagi.
+        curl_setopt($this->http, CURLOPT_COOKIELIST, 'ALL');
         $headers = ['Accept: application/json', 'X-Requested-With: XMLHttpRequest'];
         [$raw] = $this->request(self::API . '/auth/login', null, $headers);
         $sso = json_decode($raw, true) ?? trim($raw);
@@ -62,6 +65,7 @@ final class MagangHub
         [$raw] = $this->request(self::ACCOUNT . '/auth/login', compact('username', 'password'),
             [...$headers, 'Content-Type: application/json', 'X-CSRF-TOKEN: ' . $csrf, 'Origin: ' . self::ACCOUNT, 'Referer: ' . $sso]);
         $redirect = json_decode($raw, true)['data']['redirect_uri'] ?? '';
+        if (!$redirect) throw new RuntimeException('Login ditolak Kemnaker. Periksa email dan kata sandi.');
         [, $final] = $this->request($redirect);
         parse_str(parse_url($final, PHP_URL_QUERY) ?: '', $callback);
         if (empty($callback['code']) || ($callback['state'] ?? $params['state']) !== $params['state']) {
