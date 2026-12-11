@@ -25,7 +25,7 @@ function deliver(array $row, object $client, string $deadline = '23:59', ?string
     $owner = $row['participant'];
     try {
         [$username, $password] = unseal($row['credential'], $owner);
-        if ($client->login($username, $password) !== $owner) throw new RuntimeException('Akun tidak cocok.');
+        if ($client->login($username, $password) !== $owner) throw new RuntimeException('Login ditolak: akun tidak cocok.');
         if (attended($client, $owner, $date)) return 'recorded';
         $payload = json_decode($row['payload'], true, 8, JSON_THROW_ON_ERROR);
     } catch (Throwable $e) {

@@ -2,8 +2,10 @@
 declare(strict_types=1);
 // Absen otomatis harian dan catatan hasil eksekusi.
 
-const RETRY_MINUTES = 15;
+const RETRY_MINUTES = 30;
 const RETRY_PREFIX = 'Otomatis: Gagal sebelum pengiriman';
+const REJECTED_PREFIX = 'Login ditolak';
+const MAX_REJECTED = 3;
 
 /** @return array{0:string,1:string} status riwayat dan pesannya */
 function outcome(string $state): array
@@ -104,14 +106,18 @@ function runAuto(callable $clientFactory): void
             $reason = failureReason($e);
         }
         [$status, $message] = outcome($state);
-        // Gagal sebelum terkirim aman diulang, maksimal 3 kali sehari berjarak RETRY_MINUTES.
+        // Gagal sebelum terkirim aman diulang tiap RETRY_MINUTES sampai hari berganti.
+        // Kecuali login ditolak: berhenti setelah MAX_REJECTED kali sehari.
+        $rejected = str_starts_with($reason ?? '', REJECTED_PREFIX);
         db()->beginTransaction();
         try {
             recordRun($owner, $status, withReason('Otomatis: ' . $message, $reason));
             if ($state === 'failed') {
-                query('UPDATE users SET run_date=NULL WHERE participant=? AND run_date=? AND
-                    (SELECT COUNT(*) FROM run_logs WHERE participant=? AND message LIKE ? AND created_at>=?) < 3',
-                    [$owner, $today, $owner, RETRY_PREFIX . '%', "$today 00:00:00"]);
+                $count = !$rejected ? 0 : (int)query('SELECT COUNT(*) FROM run_logs WHERE participant=? AND message LIKE ? AND created_at>=?',
+                    [$owner, RETRY_PREFIX . "\n" . REJECTED_PREFIX . '%', "$today 00:00:00"])->fetchColumn();
+                if ($count < MAX_REJECTED) {
+                    query('UPDATE users SET run_date=NULL WHERE participant=? AND run_date=?', [$owner, $today]);
+                }
             }
             db()->commit();
         } catch (Throwable $e) {

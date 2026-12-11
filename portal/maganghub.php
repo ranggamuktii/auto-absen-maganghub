@@ -43,6 +43,10 @@ final class MagangHub
                 $url = curl_getinfo($this->http, CURLINFO_REDIRECT_URL);
                 continue;
             }
+            // Form login yang menolak: percobaan ulang dibatasi supaya akun tidak terkunci.
+            if ($body !== null && $url === self::ACCOUNT . '/auth/login' && in_array($status, [400, 401, 403, 422, 429], true)) {
+                throw new RuntimeException("Login ditolak Kemnaker (HTTP $status). Periksa email dan kata sandi.");
+            }
             if ($status < 200 || $status >= 300) throw new RuntimeException("Permintaan MagangHub ditolak (HTTP $status) di $where");
             return [$result, $url];
         }

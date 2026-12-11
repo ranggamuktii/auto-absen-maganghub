@@ -95,17 +95,28 @@ try {
     query('INSERT INTO users (participant,settings,auto_absen,clock_time,credential) VALUES (?,?,?,?,?)',
         ['dave', '{}', 1, '00:00', seal(['dave','example'], 'dave')]);
     $isDue = fn(int $offset) => array_column(dueUsers(date('Y-m-d'), date('H:i:s', time() + $offset)), 'participant') === ['dave'];
-    if ((int)date('N') <= 5 && date('H:i') > '00:20' && date('H:i') < '23:40') {
+    if ((int)date('N') <= 5 && date('H:i') > '00:40' && date('H:i') < '23:20') {
         runAuto(fn() => $down);
         check(query("SELECT message FROM run_logs WHERE participant='dave'")->fetchColumn()
             === "Otomatis: Gagal sebelum pengiriman\nKoneksi putus.", 'Failure reason recorded.');
-        check(!$isDue(0) && !$isDue(14 * 60) && $isDue(16 * 60), 'Retry waits 15 minutes.');
-        for ($i = 0; $i < 2; $i++) {
-            query("UPDATE run_logs SET created_at=created_at - INTERVAL 16 MINUTE WHERE participant='dave'");
+        check(!$isDue(0) && !$isDue(29 * 60) && $isDue(31 * 60), 'Retry waits 30 minutes.');
+        $runDate = fn() => query("SELECT run_date FROM users WHERE participant='dave'")->fetchColumn();
+        // Gangguan koneksi: tidak ada batas jumlah percobaan.
+        for ($i = 0; $i < 5; $i++) {
+            query("DELETE FROM run_logs WHERE participant='dave'");
             runAuto(fn() => $down);
+            check($runDate() === null, 'Outage keeps retrying.');
         }
-        query("UPDATE run_logs SET created_at=created_at - INTERVAL 16 MINUTE WHERE participant='dave'");
-        check(query("SELECT run_date FROM users WHERE participant='dave'")->fetchColumn() === date('Y-m-d'), 'Three attempts at most.');
+        $rejected = new class extends FixtureHub {
+            public function login(string $username, string $password): string { throw new RuntimeException('Login ditolak Kemnaker.'); }
+        };
+        query("DELETE FROM run_logs WHERE participant='dave'");
+        for ($i = 1; $i <= 3; $i++) {
+            // Mundurkan catatan lama tanpa keluar dari hari ini, lalu lewati jeda.
+            query("UPDATE run_logs SET created_at=CURRENT_DATE WHERE participant='dave'");
+            runAuto(fn() => $rejected);
+            check($runDate() === ($i < 3 ? null : date('Y-m-d')), 'Rejected login stops after three.');
+        }
     } else {
         echo "Retry checks skipped: weekend or near midnight.\n";
     }
