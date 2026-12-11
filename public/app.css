@@ -370,3 +370,9 @@ body.kb .sv{bottom:calc(10px + env(safe-area-inset-bottom))}
 
 /* Keep the portal toggle when Edge also provides a password reveal button. */
 #lp::-ms-reveal { display: none; }
+
+/* Izin: tombol selebar form, daftar tanggal di bawahnya */
+.lv-add{width:100%;margin-top:12px;border-color:var(--pr);background:var(--prb);color:var(--pt)}
+.lv-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.lv-list .chip{border-color:transparent;background:var(--wb);color:var(--w)}
+.lv-list:empty::before{content:"Belum ada tanggal izin.";width:100%;text-align:center;font-size:13px;color:var(--mut)}
