@@ -36,6 +36,11 @@ function nationalHoliday(object $client, string $date): ?string
     return null;
 }
 
+function onLeave(string $owner, string $date): bool
+{
+    return (bool)query('SELECT 1 FROM leave_days WHERE participant=? AND leave_date=?', [$owner, $date])->fetchColumn();
+}
+
 function dueUsers(string $today, string $time): array
 {
     return query('SELECT * FROM users WHERE auto_absen=1 AND credential IS NOT NULL AND clock_time<=?
@@ -55,6 +60,11 @@ function runAuto(callable $clientFactory): void
             [$today, $owner, $user['credential'], date('H:i:s'), $today]);
         if ($claim->rowCount() !== 1) continue;
         try {
+            // Diperiksa sebelum login: tanggal izin tidak boleh menyentuh MagangHub sama sekali.
+            if (onLeave($owner, $today)) {
+                recordRun($owner, 'SKIPPED', 'Dilewati: tanggal izin');
+                continue;
+            }
             $client = $clientFactory();
             [$username, $password] = unseal($user['credential'], $owner);
             $client->login($username, $password);

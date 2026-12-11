@@ -19,6 +19,9 @@ let auth=null,saved=null,logs=[];
 const ic=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+let demoLeave=[],leave=[];
+const addDay=d=>new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10);
+const todayWIB=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
 const api=(ep,o={})=>{
   if(auth&&auth.is_local_bypass){
     if(ep==='status'){
@@ -49,6 +52,12 @@ const api=(ep,o={})=>{
         {absen_date:'2026-11-18',created_at:'2026-11-18T13:30:09',status:'SUCCESS',message:'[SUCCESS] Presensi berhasil dikirim'},
         {absen_date:'2026-11-17',created_at:'2026-11-17T13:30:31',status:'FAILED',message:'[FAILED] Server MagangHub tidak merespons\nPercobaan ulang dijadwalkan pada 13:45 WIB.'}
       ]});
+    }
+    if(ep==='leave'){
+      const b=o.body?JSON.parse(o.body):{};
+      if(b.action==='remove')demoLeave=demoLeave.filter(d=>d!==b.date);
+      if(b.action==='add')for(let d=b.from;d<=b.to;d=addDay(d))if(!demoLeave.includes(d))demoLeave.push(d);
+      return Promise.resolve({status:true,dates:[...demoLeave].sort()});
     }
     if(ep==='daily_logs'){
       return Promise.resolve({status:true,logs:[
@@ -149,7 +158,7 @@ function nextRun(){
   const t=$('#it').value||'13:30',f=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}),p=Object.fromEntries(f.formatToParts(new Date()).map(x=>[x.type,x.value]));
   let d=new Date(Date.UTC(+p.year,+p.month-1,+p.day)),days=0;const nowM=(+p.hour%24)*60+ +p.minute,[h,m]=t.split(':').map(Number);
   if(attended||nowM>=h*60+m)d.setUTCDate(d.getUTCDate()+(days=1));
-  while([0,6].includes(d.getUTCDay())){d.setUTCDate(d.getUTCDate()+1);days++}
+  while([0,6].includes(d.getUTCDay())||leave.includes(d.toISOString().slice(0,10))){d.setUTCDate(d.getUTCDate()+1);days++}
   const lbl=days===0?'Hari ini':days===1?'Besok':d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
   el.textContent=lbl+', '+t+' WIB';
 }
@@ -199,7 +208,7 @@ function prof(p){
 }
 function dash(u,p){hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
 function login(m){$('#vd').hidden=true;$('#vl').hidden=false;setErr(m);$('#lp').value='';pills();if (!matchMedia('(max-width: 640px)').matches) $('#lu').focus()}
-function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
+function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;showLeave([]);localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
 function expire(){clear();login('Sesi berakhir. Silakan masuk kembali.')}
 
 $('#fl').addEventListener('submit',e=>{
@@ -253,9 +262,43 @@ $('#out').onclick=async()=>{
   if(auth&&!auth.is_local_bypass){try{await api('logout',{method:'POST',body:'{}'})}catch(e){if(e.code!==401){toast('Gagal keluar. Coba lagi.','err');return}}}
   clear();login();toast('Anda sudah keluar.')};
 
+/* Izin: tanggal yang dilewati bot */
+function showLeave(dates){
+  leave=dates||[];
+  const box=$('#lv-list'),today=todayWIB();
+  box.textContent='';
+  leave.forEach(d=>{
+    const b=document.createElement('button');b.type='button';b.className='chip';
+    b.textContent=new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})+' ×';
+    b.setAttribute('aria-label','Hapus izin '+d);
+    b.onclick=()=>sendLeave({action:'remove',date:d},'Tanggal izin dihapus.',b);
+    box.append(b)});
+  $('#lv-today').disabled=leave.includes(today);
+  $('#lv-from').min=$('#lv-to').min=today;
+  nextRun();
+}
+function loadLeave(){const account=auth;api('leave').then(r=>{if(auth===account)showLeave(r.dates)}).catch(e=>{if(e.code!==401&&auth===account)toast('Daftar izin belum bisa dimuat.','err')})}
+async function sendLeave(body,ok,b){
+  b.disabled=true;
+  try{const r=await api('leave',{method:'POST',body:JSON.stringify(body)});b.disabled=false;showLeave(r.dates);toast(ok)}
+  catch(e){b.disabled=false;if(e.code!==401)toast(e.message||'Gagal menyimpan izin.','err')}
+}
+$('#lv-today').onclick=e=>{const d=todayWIB();sendLeave({action:'add',from:d,to:d},'Bot tidak akan absen hari ini.',e.currentTarget)};
+$('#lv-add').onclick=e=>{
+  const from=$('#lv-from').value,to=$('#lv-to').value||from;
+  if(!from){toast('Pilih tanggal mulai.','err');$('#lv-from').focus();return}
+  if(to<from){toast('Tanggal akhir sebelum tanggal mulai.','err');return}
+  sendLeave({action:'add',from,to},'Tanggal izin tersimpan.',e.currentTarget);
+};
+$('#out-all').onclick=async()=>{
+  if(!await ask({title:'Keluar dari semua perangkat?',body:'Semua sesi login akun ini diakhiri, termasuk perangkat ini. Absen otomatis tetap berjalan.',ok:'Keluar semua',icon:'logout'}))return;
+  if(auth&&!auth.is_local_bypass){try{await api('logout_all',{method:'POST',body:'{}'})}catch(e){if(e.code!==401)toast('Gagal keluar. Coba lagi.','err');return}}
+  clear();login();toast('Semua sesi sudah diakhiri.')};
+
 /* Status, level, riwayat */
 function status(){
   loadLogs();
+  loadLeave();
   const account=auth;
   const cacheKey='agenda.last.'+account.username;
   return api('status').then(res=>{if(auth!==account)return;try{localStorage.setItem(cacheKey,JSON.stringify(res))}catch{}return renderStatus(res,false)}).catch(err=>{

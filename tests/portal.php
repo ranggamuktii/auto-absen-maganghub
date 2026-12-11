@@ -66,6 +66,16 @@ try {
     }
     foreach (['07:00','23:59'] as $time) check(readSettings(['clock_in_time'=>$time], false)['clock_in_time'] === $time, 'Schedule boundary.');
     foreach (['00:00','06:59','24:00'] as $time) refused(fn()=>readSettings(['clock_in_time'=>$time], false));
+    $day = date('Y-m-d');
+    changeLeave('carol', ['action'=>'add','from'=>$day,'to'=>date('Y-m-d', strtotime('+2 days'))]);
+    check(count(leaveDates('carol')) === 3 && onLeave('carol', $day), 'Leave range saved.');
+    check(!onLeave('alice', $day), 'Leave is per participant.');
+    changeLeave('carol', ['action'=>'remove','date'=>$day]);
+    check(!onLeave('carol', $day), 'Leave removed.');
+    foreach ([['from'=>'2000-01-01','to'=>'2000-01-01'], ['from'=>$day,'to'=>'x'],
+        ['from'=>$day,'to'=>date('Y-m-d', strtotime('+40 days'))]] as $bad) {
+        refused(fn()=>changeLeave('carol', ['action'=>'add'] + $bad));
+    }
     $token = createSession('alice','alice','example',time()+3600);
     $_COOKIE[AUTH_COOKIE] = $token;
     check(currentUser() === ['alice','alice','example'], 'Session lookup.');

@@ -55,6 +55,7 @@ function runQueue(callable $clientFactory): void
         AND updated_at < CURRENT_TIMESTAMP - INTERVAL 10 MINUTE");
     while (date('Y-m-d') === $today) {
         $row = query("SELECT * FROM reports WHERE work_date=? AND state='queued' AND clock_time<=?
+            AND NOT EXISTS (SELECT 1 FROM leave_days l WHERE l.participant=reports.participant AND l.leave_date=reports.work_date)
             ORDER BY clock_time, participant LIMIT 1", [$today,date('H:i:s')])->fetch();
         if (!$row) break;
         $key = [$row['participant'],$today,$row['revision']];

@@ -32,7 +32,14 @@ update() {
     say "Memeriksa sintaks PHP"
     for f in "$APP_DIR"/index.php "$PORTAL"/*.php; do "$PHP" -l "$f" >/dev/null; done
     echo "ok"
+    [ -f "$PORTAL/config.php" ] && migrate
     [ -f "$PORTAL/config.php" ] || echo "config.php belum ada. Jalankan: sh deploy/hostinger.sh init"
+}
+
+# upgrade.sql hanya berisi CREATE TABLE IF NOT EXISTS, jadi aman dijalankan berulang.
+migrate() {
+    say "Memperbarui tabel database"
+    "$PHP" -r 'require $argv[1]."/bootstrap.php"; db()->exec(file_get_contents($argv[1]."/upgrade.sql")); echo "ok".PHP_EOL;' "$PORTAL"
 }
 
 init_config() {

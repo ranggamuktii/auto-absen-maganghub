@@ -9,6 +9,8 @@ require __DIR__.'/api.php';
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
+header('X-Frame-Options: DENY');
+header('Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()');
 $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 if (!$https && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
     http_response_code(403); exit('Gunakan HTTPS untuk membuka portal.');

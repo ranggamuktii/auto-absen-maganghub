@@ -138,13 +138,45 @@ function saveSettings(string $owner, string $username, string $password, array $
             $auto ? seal([$username, $password], $owner) : null]);
 }
 
+function leaveDates(string $owner): array
+{
+    return query('SELECT leave_date FROM leave_days WHERE participant=? AND leave_date>=? ORDER BY leave_date',
+        [$owner, date('Y-m-d')])->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function changeLeave(string $owner, array $input): void
+{
+    $parse = static function (mixed $value): DateTimeImmutable {
+        $date = is_string($value) ? DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+        if (!$date || $date->format('Y-m-d') !== $value) throw new DomainException('Tanggal tidak valid.');
+        return $date;
+    };
+    $action = $input['action'] ?? '';
+    if ($action === 'remove') {
+        query('DELETE FROM leave_days WHERE participant=? AND leave_date=?',
+            [$owner, $parse($input['date'] ?? null)->format('Y-m-d')]);
+        return;
+    }
+    if ($action !== 'add') throw new DomainException('Aksi izin tidak dikenal.');
+    $from = $parse($input['from'] ?? null);
+    $to = $parse($input['to'] ?? null);
+    $today = new DateTimeImmutable('today');
+    if ($from < $today || $to < $from || $to > $today->modify('+180 days')) {
+        throw new DomainException('Pilih tanggal mulai hari ini, paling jauh 180 hari ke depan.');
+    }
+    if ($from->diff($to)->days > 30) throw new DomainException('Maksimal 31 hari sekali tambah.');
+    for ($day = $from; $day <= $to; $day = $day->modify('+1 day')) {
+        query('INSERT IGNORE INTO leave_days (participant, leave_date) VALUES (?,?)', [$owner, $day->format('Y-m-d')]);
+    }
+}
+
 function handleApi(string $endpoint): never
 {
     try {
         // Header khusus tidak bisa dikirim lintas situs tanpa izin CORS: pelindung CSRF.
         if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') respond(['status'=>false, 'message'=>'Permintaan ditolak.'], 403);
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-        if (in_array($endpoint, ['login','logout','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
+        if (in_array($endpoint, ['login','logout','logout_all','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
         $input = $post ? json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true) : [];
         if (!is_array($input)) respond(['status'=>false, 'message'=>'JSON tidak valid.'], 400);
 
@@ -176,6 +208,15 @@ function handleApi(string $endpoint): never
 
         [$owner, $username, $password] = currentUser();
         switch ($endpoint) {
+            case 'leave':
+                if ($post) changeLeave($owner, $input);
+                respond(['status'=>true, 'dates'=>leaveDates($owner)]);
+
+            case 'logout_all':
+                query('DELETE FROM participant_sessions WHERE participant=?', [$owner]);
+                setAuthCookie('', 1);
+                respond(['status'=>true]);
+
             case 'status':
                 $hub = connectHub($owner, $username, $password);
                 respond(['status'=>true, 'db_connected'=>true, 'profile'=>profileData($hub->profile),

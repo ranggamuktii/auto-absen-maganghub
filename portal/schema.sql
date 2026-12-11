@@ -55,3 +55,9 @@ CREATE TABLE IF NOT EXISTS legacy_attendance (
     participant VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
     INDEX pending (username, participant)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS leave_days (
+    participant VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    leave_date DATE NOT NULL,
+    PRIMARY KEY (participant, leave_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

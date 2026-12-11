@@ -124,6 +124,13 @@
 <div class="tpg"><div><small>Jam</small><div class="tpc" id="tph"></div></div><div><small>Menit</small><div class="tpc" id="tpn"></div></div></div>
 </div></div></div>
 </div>
+<div class="grp rv">
+<h3 class="gh"><svg class="ic"><use href="#i-skip"/></svg>Izin / cuti / sakit<span class="gact"><button type="button" class="btn gho sm" id="lv-today">Jangan absen hari ini</button></span></h3>
+<p class="note"><svg class="ic"><use href="#i-bell"/></svg><span>Bot <b>tidak mengirim presensi</b> pada tanggal di bawah. Langsung tersimpan tanpa tombol Simpan. Ini tidak mengajukan izin ke MagangHub.</span></p>
+<div class="g2"><label class="f"><span>Dari tanggal</span><input type="date" id="lv-from"></label><label class="f"><span>Sampai tanggal</span><input type="date" id="lv-to"></label></div>
+<button type="button" class="btn gho sm" id="lv-add">Tambah tanggal izin</button>
+<div class="chips" id="lv-list" aria-live="polite"></div>
+</div>
 </div>
 </section>
 <div class="sv" id="sv" data-d="0"><span><i></i><em id="svt">Perubahan belum disimpan</em></span><button type="button" class="btn gho sm" id="sd">Batalkan</button><button class="btn pri" id="sb" disabled><svg class="ic"><use href="#i-save"/></svg>Simpan</button></div>
@@ -136,6 +143,7 @@
 <div class="pane" id="ph"></div>
 <div class="pane" id="pk-logs" hidden></div>
 </div>
+<p class="dbs"><button type="button" class="btn gho sm" id="out-all">Keluar dari semua perangkat</button></p>
 <p class="dbs" id="db" data-s=""><span id="dbt">Memeriksa database…</span></p>
 </section>
 </main>
