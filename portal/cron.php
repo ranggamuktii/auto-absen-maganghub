@@ -68,7 +68,7 @@ function runQueue(callable $clientFactory): void
 
 if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     try {
-        ensureTables();
+        query('DELETE FROM participant_sessions WHERE expires <= ?', [time()]);
         runQueue(fn() => new MagangHub());
         runAuto(fn() => new MagangHub());
     }

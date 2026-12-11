@@ -64,7 +64,7 @@ const api=(ep,o={})=>{
     return Promise.resolve({status:true});
   }
 
-  return fetch('/api/'+ep,{...o,headers:{'Content-Type':'application/json','X-Requested-With':'fetch',...(auth&&auth.password?{'X-Auth-Username':auth.username,'X-Auth-Password':auth.password}:{}),...o.headers}}).then(async r=>{
+  return fetch('/api/'+ep,{...o,headers:{'Content-Type':'application/json','X-Requested-With':'fetch',...o.headers}}).then(async r=>{
     let d=null;try{d=await r.json()}catch(e){}
     if(r.status===401){expire();throw Object.assign(new Error('Sesi berakhir'),{code:401})}
     if(!r.ok)throw Object.assign(new Error(d&&d.message||'Server error ('+r.status+')'),{output:d&&d.output});
@@ -199,12 +199,12 @@ function prof(p){
 }
 function dash(u,p){hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
 function login(m){$('#vd').hidden=true;$('#vl').hidden=false;setErr(m);$('#lp').value='';pills();if (!matchMedia('(max-width: 640px)').matches) $('#lu').focus()}
-function clear(){auth=null;localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
+function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
 function expire(){clear();login('Sesi berakhir. Silakan masuk kembali.')}
 
 $('#fl').addEventListener('submit',e=>{
   e.preventDefault();
-  const b=$('#bl'),username=$('#lu').value.trim(),password=$('#lp').value.trim();
+  const b=$('#bl'),username=$('#lu').value.trim(),password=$('#lp').value;
   if(!username){setErr('Isi email atau username.');$('#lu').focus();return}
   if(!password){setErr('Isi kata sandi.');$('#lp').focus();return}
   if(!navigator.onLine){setErr('Tidak ada koneksi internet.');return}
@@ -212,7 +212,8 @@ $('#fl').addEventListener('submit',e=>{
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:JSON.stringify({username,password,remember:$('#rm').checked})}).then(r=>r.json()).then(res=>{
     if(!res.status){setErr(res.message||'Login gagal. Periksa email dan kata sandi.');return}
     // Server PHP memakai cookie sesi, jadi kata sandi tidak disimpan di browser.
-    auth=res.session?{username}:{username,password};
+    auth={username};
+    $('#lp').value='';
     try{const l=JSON.parse(localStorage.getItem(SK)||'[]').filter(u=>u!==username);l.unshift(username);localStorage.setItem(SK,JSON.stringify(l.slice(0,5)))}catch(x){}
     if($('#rm').checked)localStorage.setItem(AK,JSON.stringify(auth));else{sessionStorage.setItem(AK,JSON.stringify(auth));localStorage.removeItem(AK)}
     dash(username,res.profile);
@@ -249,16 +250,19 @@ $('#out').onclick=async()=>{
     if(c===true){const d=data();if(!d)return;try{await api('save_settings',{method:'POST',body:JSON.stringify(d)})}catch(e){if(e.code!==401){toast('Gagal menyimpan. Perubahan belum disimpan.','err');return}}}
     clearDraft();
   }
-  if(auth&&!auth.password&&!auth.is_local_bypass)await api('logout',{method:'POST'}).catch(()=>{});
+  if(auth&&!auth.is_local_bypass){try{await api('logout',{method:'POST',body:'{}'})}catch(e){if(e.code!==401){toast('Gagal keluar. Coba lagi.','err');return}}}
   clear();login();toast('Anda sudah keluar.')};
 
 /* Status, level, riwayat */
 function status(){
-  return api('status').then(res=>{try{localStorage.setItem('agenda.last',JSON.stringify(res))}catch{}return renderStatus(res,false)}).catch(err=>{
-    if(err.code===401)return;
-    let c=null;try{c=JSON.parse(localStorage.getItem('agenda.last')||'null')}catch{}
+  loadLogs();
+  const account=auth;
+  const cacheKey='agenda.last.'+account.username;
+  return api('status').then(res=>{if(auth!==account)return;try{localStorage.setItem(cacheKey,JSON.stringify(res))}catch{}return renderStatus(res,false)}).catch(err=>{
+    if(auth!==account||err.code===401)return;
+    let c=null;try{c=JSON.parse(localStorage.getItem(cacheKey)||'null')}catch{}
     if(c&&!c.need_login&&!(auth&&auth.is_local_bypass)){renderStatus(c,true);return}
-    const off=!navigator.onLine;hero('err',off?'Tidak ada koneksi internet':'Gagal terhubung ke server',off?'Sambungkan perangkat ke internet, lalu coba lagi.':'Server MagangHub atau API sedang bermasalah. Coba lagi beberapa saat.');$('#ph').innerHTML='<div class="empty">'+ic('alert')+'<div><b>Riwayat belum bisa dimuat</b></div><small>Periksa koneksi lalu tekan Coba lagi.</small></div>'})}
+    const off=!navigator.onLine;hero('err',off?'Tidak ada koneksi internet':'Gagal terhubung ke server',off?'Sambungkan perangkat ke internet, lalu coba lagi.':'Server MagangHub atau API sedang bermasalah. Coba lagi beberapa saat.');})}
 function renderStatus(res,offline){
     if(res.need_login){expire();return}
     $('#db').dataset.s=res.db_connected?'ok':'off';
@@ -280,8 +284,8 @@ function renderStatus(res,offline){
     $('#vlc').textContent=v.location;$('#va').textContent=autoTxt(v.auto_absen);
     if(saved===null||!dirty()){fill(v);restoreDraft()}
     attended=!!res.is_attended;nextRun();
-    if(offline){hero('warn','Mode offline','Menampilkan data terakhir. Perubahan belum bisa dikirim.');$('#runbox').hidden=true;$('#ph').innerHTML='<div class="empty">'+ic('alert')+'<div><b>Riwayat tidak tersedia offline</b></div></div>';return}
-    return loadLogs();
+    if(offline){hero('warn','Mode offline','Menampilkan data terakhir. Perubahan belum bisa dikirim.');$('#runbox').hidden=true;return}
+    return;
 }
 const skel=n=>'<div class="list">'+Array.from({length:n},()=>'<div class="sk-row"><span class="sk"></span><div><span class="sk"></span><span class="sk"></span></div></div>').join('')+'</div>';
 $('#retry').onclick=()=>{hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);status()};
@@ -296,13 +300,26 @@ const swTab=t=>{
   $('#tab-k-logs').classList.toggle('on',t==='k-logs');
   $('#ph').hidden=t!=='bot';
   $('#pk-logs').hidden=t!=='k-logs';
+  if(t==='bot')loadLogs();
   if(t==='k-logs'&&!kemLogs.length)loadKemLogs();
 };
 $('#tab-bot').onclick=()=>swTab('bot');
 $('#tab-k-logs').onclick=()=>swTab('k-logs');
 
+let latestLogRequest=0;
 async function loadLogs(){
-  try{const r=await api('logs');logs=r&&r.logs||[]}catch(e){if(e.code===401)return;logs=[]}
+  const account=auth;
+  const request=++latestLogRequest;
+  try{
+    const result=await api('logs');
+    if(auth!==account || request!==latestLogRequest)return;
+    if(!result?.status || !Array.isArray(result.logs))throw new Error('Respons riwayat tidak valid');
+    logs=result.logs;
+  }catch(e){
+    if(auth!==account || request!==latestLogRequest || e.code===401)return;
+    $('#ph').innerHTML='<div class="empty"><b>Riwayat gagal dimuat</b><small>Tekan muat ulang untuk mencoba lagi.</small></div>';
+    return;
+  }
   const statusLabel={SUCCESS:'Berhasil',SKIPPED:'Dilewati',SKIP:'Dilewati',FAILED:'Gagal',ok:'Berhasil',w:'Dilewati',e:'Gagal'};
   const ph=$('#ph');
   if(!logs.length){
@@ -432,7 +449,7 @@ async function loadKemLogs(){
 }
 
 $('#rf').onclick=()=>{const b=$('#rf');b.disabled=true;b.classList.add('ld');status().finally(()=>{b.disabled=false;b.classList.remove('ld');toast('Status diperbarui')})};
-$('#rl').onclick=()=>{if(curTab==='k-logs')return loadKemLogs();return status()};
+$('#rl').onclick=()=>{if(curTab==='k-logs')return loadKemLogs();return loadLogs()};
 
 /* GPS */
 $('#gps').onclick=()=>{
@@ -494,6 +511,13 @@ const hd=$('.top'),pg=$('#pg');let tk=0;
 addEventListener('scroll',()=>{if(tk)return;tk=requestAnimationFrame(()=>{tk=0;const m=document.documentElement.scrollHeight-innerHeight,y=scrollY;pg.style.transform='scaleX('+(m>0?Math.min(1,y/m):0)+')';hd.classList.toggle('sc',y>8)})},{passive:true});
 
 /* Mulai */
+try {
+  localStorage.removeItem('agenda.last');
+  for (const storage of [localStorage, sessionStorage]) {
+    const old=JSON.parse(storage.getItem(AK)||'null');
+    if(old && 'password' in old) storage.removeItem(AK);
+  }
+} catch {}
 if(new URLSearchParams(location.search).get('demo')==='1'){btnBypass.click()}else try{const s=localStorage.getItem(AK)||sessionStorage.getItem(AK);if(s){auth=JSON.parse(s);dash(auth.username)}else login()}catch(e){login()}
 })();
 ;

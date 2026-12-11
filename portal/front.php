@@ -16,11 +16,6 @@ if (!$https && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], tru
 if ($https) header('Strict-Transport-Security: max-age=31536000');
 
 if (isset($_GET['api'])) {
-    try { ensureTables(); }
-    catch (Throwable $e) {
-        error_log('Database: '.$e->getMessage());
-        respond(['status'=>false, 'message'=>'Database belum terhubung.'], 503);
-    }
     handleApi(is_string($_GET['api']) ? $_GET['api'] : '');
 }
 

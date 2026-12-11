@@ -18,16 +18,51 @@ function setAuthCookie(string $value, int $expires): void
     setcookie(AUTH_COOKIE, $value, ['expires'=>$expires, 'path'=>'/', 'secure'=>$https, 'httponly'=>true, 'samesite'=>'Strict']);
 }
 
-/** Kredensial hanya ada di cookie terenkripsi; browser tidak menyimpan kata sandi. */
+function sessionHash(): string
+{
+    return hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''), true);
+}
+
+// Dipanggil di dalam transaksi untuk akun yang sudah diautentikasi.
+function linkLegacyLogs(string $owner, string $name): void
+{
+    // Login SSO sudah memverifikasi username dan ID profil sebelum sesi dibuat.
+    $pending = query('SELECT legacy_log_id, status, message, created_at FROM legacy_attendance
+        WHERE username=? AND participant IS NULL ORDER BY legacy_log_id FOR UPDATE', [$name])->fetchAll();
+    foreach ($pending as $entry) {
+        query('INSERT INTO run_logs (participant, status, message, created_at) VALUES (?,?,?,?)',
+            [$owner, $entry['status'], $entry['message'], $entry['created_at']]);
+        query('UPDATE legacy_attendance SET participant=? WHERE legacy_log_id=?',
+            [$owner, $entry['legacy_log_id']]);
+    }
+}
+
+function createSession(string $owner, string $name, string $pass, int $expires): string
+{
+    $token = bin2hex(random_bytes(32));
+    db()->beginTransaction();
+    try {
+        query('DELETE FROM participant_sessions WHERE token_hash=?', [sessionHash()]);
+        query('INSERT INTO participant_sessions (token_hash, participant, credential, expires) VALUES (?,?,?,?)',
+            [hash('sha256', $token, true), $owner, seal([$name, $pass], "session:$owner"), $expires]);
+        query('UPDATE users SET credential=? WHERE participant=? AND auto_absen=1', [seal([$name, $pass], $owner), $owner]);
+        linkLegacyLogs($owner, $name);
+        db()->commit();
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
+    return $token;
+}
+
 function currentUser(): array
 {
-    try {
-        [$id, $secret] = explode('.', (string)($_COOKIE[AUTH_COOKIE] ?? ''), 2) + [1 => ''];
-        $owner = (string)base64_decode($id, true);
-        [$username, $password, $expires] = unseal($secret, "cookie:$owner");
-        if ($expires > time()) return [$owner, $username, $password];
-    } catch (Throwable) {}
-    respond(['status'=>false, 'need_login'=>true, 'message'=>'Sesi berakhir. Silakan masuk kembali.'], 401);
+    $row = query('SELECT participant, credential FROM participant_sessions WHERE token_hash=? AND expires>?',
+        [sessionHash(), time()])->fetch();
+    if (!$row) respond(['status'=>false, 'need_login'=>true, 'message'=>'Silakan masuk kembali.'], 401);
+    $owner = $row['participant'];
+    [$username, $password] = unseal($row['credential'], "session:$owner");
+    return [$owner, $username, $password];
 }
 
 function connectHub(string $owner, string $username, string $password): MagangHub
@@ -93,7 +128,8 @@ function readSettings(array $input, bool $complete): array
 
 function saveSettings(string $owner, string $username, string $password, array $input): void
 {
-    $auto = !empty($input['auto_absen']);
+    $auto = $input['auto_absen'] ?? null;
+    if (!is_bool($auto)) throw new DomainException('Status absen otomatis tidak valid.');
     $s = readSettings($input, $auto);
     query('INSERT INTO users (participant, settings, auto_absen, clock_time, credential) VALUES (?,?,?,?,?)
         ON DUPLICATE KEY UPDATE settings=VALUES(settings), auto_absen=VALUES(auto_absen),
@@ -110,9 +146,10 @@ function handleApi(string $endpoint): never
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
         if (in_array($endpoint, ['login','logout','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
         $input = $post ? json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true) : [];
-        if (!is_array($input)) $input = [];
+        if (!is_array($input)) respond(['status'=>false, 'message'=>'JSON tidak valid.'], 400);
 
         if ($endpoint === 'logout') {
+            query('DELETE FROM participant_sessions WHERE token_hash=?', [sessionHash()]);
             setAuthCookie('', 1);
             respond(['status'=>true]);
         }
@@ -132,9 +169,8 @@ function handleApi(string $endpoint): never
             }
             $remember = !empty($input['remember']);
             $expires = time() + ($remember ? 30 * 86400 : 28800);
-            setAuthCookie(base64_encode($owner) . '.' . seal([$name, $pass, $expires], "cookie:$owner"), $remember ? $expires : 0);
-            // Perbarui kata sandi tersimpan untuk absen otomatis.
-            query('UPDATE users SET credential=? WHERE participant=? AND auto_absen=1', [seal([$name, $pass], $owner), $owner]);
+            $token = createSession($owner, $name, $pass, $expires);
+            setAuthCookie($token, $remember ? $expires : 0);
             respond(['status'=>true, 'session'=>true, 'profile'=>profileData($hub->profile)]);
         }
 
@@ -162,8 +198,16 @@ function handleApi(string $endpoint): never
                 respond(['status'=>$result !== 'FAILED', 'message'=>$message], $result === 'FAILED' ? 502 : 200);
 
             case 'logs':
+                db()->beginTransaction();
+                try {
+                    linkLegacyLogs($owner, $username);
+                    db()->commit();
+                } catch (Throwable $e) {
+                    db()->rollBack();
+                    throw $e;
+                }
                 respond(['status'=>true, 'logs'=>query('SELECT status, message, created_at FROM run_logs
-                    WHERE participant=? ORDER BY id DESC LIMIT 15', [$owner])->fetchAll()]);
+                    WHERE participant=? ORDER BY created_at DESC, id DESC LIMIT 15', [$owner])->fetchAll()]);
 
             case 'daily_logs':
                 $response = connectHub($owner, $username, $password)
@@ -173,7 +217,7 @@ function handleApi(string $endpoint): never
         respond(['status'=>false, 'message'=>'Aksi tidak dikenal.'], 404);
     } catch (DomainException $e) {
         // Login membaca field status; endpoint lain membaca kode HTTP.
-        respond(['status'=>false, 'message'=>$e->getMessage()], http_response_code() === 429 || $endpoint === 'login' ? 200 : 422);
+        respond(['status'=>false, 'message'=>$e->getMessage()], http_response_code() === 429 ? 429 : 422);
     } catch (Throwable $e) {
         error_log("API $endpoint gagal: " . $e->getMessage());
         respond(['status'=>false, 'message'=>'Server belum dapat melayani permintaan. Coba lagi.'], 503);

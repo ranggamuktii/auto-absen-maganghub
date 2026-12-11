@@ -38,12 +38,27 @@ mkdir($tmp,0700);
 $admin = new PDO($dsn,$user,$password);
 $admin->exec("CREATE DATABASE `$dbName`");
 try {
-    foreach (['bootstrap','reports','maganghub','auto','cron'] as $file) copy(__DIR__."/../portal/$file.php", "$tmp/$file.php");
+    foreach (['bootstrap','reports','maganghub','auto','cron','api'] as $file) copy(__DIR__."/../portal/$file.php", "$tmp/$file.php");
     $settings = ['dsn'=>$dsn.';dbname='.$dbName,'user'=>$user,'password'=>$password,'key'=>base64_encode(random_bytes(32))];
     file_put_contents("$tmp/config.php", '<?php return '.var_export($settings,true).';');
     require "$tmp/reports.php";
     require "$tmp/cron.php";
     db()->exec(file_get_contents(__DIR__.'/../portal/schema.sql'));
+    require "$tmp/api.php";
+    db()->exec(file_get_contents(__DIR__.'/../portal/upgrade.sql'));
+    query("INSERT INTO legacy_attendance (legacy_log_id,username,log_date,status,message,created_at)
+        VALUES (1,'alice',CURRENT_DATE,'SUCCESS','lama',NOW()),(2,'bob',CURRENT_DATE,'FAILED','lama',NOW())");
+    $token = createSession('alice','alice','example',time()+3600);
+    $_COOKIE[AUTH_COOKIE] = $token;
+    check(currentUser() === ['alice','alice','example'], 'Session lookup.');
+    $newToken = createSession('alice','alice','example',time()+3600);
+    check($newToken !== $token, 'Session rotation.');
+    check((int)query('SELECT COUNT(*) FROM participant_sessions WHERE token_hash=?',[sessionHash()])->fetchColumn() === 0,
+        'Old session invalidated.');
+    check((int)query("SELECT COUNT(*) FROM run_logs WHERE participant='alice'")->fetchColumn() === 1,
+        'Repeated login must import once.');
+    check(query('SELECT participant FROM legacy_attendance WHERE legacy_log_id=2')->fetchColumn() === null,
+        'Other usernames stay pending.');
     db()->exec('CREATE TABLE deliveries (work_date DATE)');
     [$today,$next,$third] = dateOptions();
     $secret = seal(['alice','example'], 'alice');

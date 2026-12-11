@@ -10,29 +10,7 @@ Buat database MySQL beserta pengguna khusus di hPanel. Pada **database baru**, i
 
 ## 2. Unggah berkas ke direktori domain
 
-Gunakan susunan berikut. Salin seluruh isi direktori `portal/` dari repositori ke direktori privat dengan nama yang sama.
-
-```text
-domains/NAMA_DOMAIN/
-├── public_html/
-│   ├── .htaccess
-│   ├── index.php
-│   ├── portal.css
-│   ├── portal.js
-│   ├── DanovaMark-96.webp
-│   └── maganghub-logo.png
-└── portal/
-    ├── config.example.php
-    ├── config.php           ← dibuat pada langkah 3
-    ├── cron.php
-    └── …                    ← berkas portal lainnya
-```
-
-Unggah keenam berkas publik tersebut bersama-sama agar formulir, pilihan tema, dan logo dapat dimuat. JavaScript berjalan langsung di browser tanpa proses build.
-
-### Cara cepat lewat SSH (disarankan)
-
-Seluruh repo ditaruh langsung di `public_html` seperti deploy biasa. `.htaccess` di root repo hanya mengizinkan `index.php`, CSS, JS, dan gambar; berkas lain (termasuk `.git` dan `portal/config.php`) dijawab 403. Pastikan domain memakai server yang membaca `.htaccess`, lalu uji dengan membuka `/portal/config.php` yang harus menghasilkan 403.
+Tempatkan repositori di direktori domain public_html, termasuk folder public/ yang berisi dashboard dan aset. Pertahankan .htaccess di root untuk merutekan API dan membatasi akses ke konfigurasi privat. Permintaan ke /portal/config.php harus menghasilkan 403.
 
 ```sh
 cd ~/domains/NAMA_DOMAIN/public_html
@@ -58,7 +36,7 @@ Batasi akses baca konfigurasi ke akun hosting. Kunci dipakai untuk mengenkripsi 
 
 ## 4. Aktifkan penjadwal
 
-Di hPanel, buka **Cron Jobs**, tambah satu tugas bertipe **PHP**, lalu arahkan ke `domains/NAMA_DOMAIN/portal/cron.php`. Sesuaikan jalur dengan awalan direktori home yang sudah ditampilkan pada formulir.
+Di hPanel, buka **Cron Jobs**, tambah satu tugas bertipe **PHP**, lalu arahkan ke `domains/NAMA_DOMAIN/public_html/portal/cron.php`. Sesuaikan jalur dengan awalan direktori home yang sudah ditampilkan pada formulir.
 
 Jalankan setiap menit jika paket mendukungnya, atau gunakan interval terpendek yang tersedia. hPanel menggunakan UTC. Untuk interval yang berjalan sepanjang hari, portal sendiri memeriksa tanggal dan jam masing-masing peserta dalam WIB. Pilih **Run now** dan periksa **View Output**. Worker dapat selesai tanpa keluaran saat antrean kosong. [Panduan cron Hostinger](https://www.hostinger.com/support/1583465-how-to-set-up-a-cron-job-at-hostinger/)
 
@@ -71,6 +49,8 @@ Jika berpindah dari instalasi sebelumnya, nonaktifkan pemicu absensi lama untuk 
 3. Jika entri tetap **Terjadwal** setelah jamnya tiba, periksa jalur skrip, versi PHP CLI, dan waktu eksekusi terakhir di hPanel. Untuk **Gagal sebelum pengiriman**, peserta dapat masuk ulang dan menjadwalkan kembali. Untuk **Periksa hasil di MagangHub**, periksa riwayat resmi terlebih dulu. **Jadwal terlewat** berarti jendela pengiriman sudah ditutup.
 
 ## Memperbarui portal
+
+Sebelum memperbarui instalasi yang sudah berjalan, cadangkan database dan impor [upgrade.sql](portal/upgrade.sql) melalui phpMyAdmin. Skrip membuat tabel yang belum tersedia dan dapat dijalankan ulang. Peserta perlu masuk kembali satu kali saat versi baru aktif.
 
 Dengan SSH: `cd ~/domains/NAMA_DOMAIN/public_html && sh deploy/hostinger.sh update` (atau `git pull`). Tidak ada proses yang perlu di-restart: PHP memakai berkas baru pada permintaan berikutnya, dan cron memakai kode terbaru pada putaran berikutnya. `portal/config.php` tidak ikut Git sehingga tidak tertimpa.
 

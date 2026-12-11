@@ -2,27 +2,6 @@
 declare(strict_types=1);
 // Absen otomatis harian dan catatan hasil eksekusi.
 
-function ensureTables(): void
-{
-    db()->exec('CREATE TABLE IF NOT EXISTS users (
-        participant VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY,
-        settings MEDIUMTEXT NOT NULL,
-        auto_absen TINYINT(1) NOT NULL DEFAULT 0,
-        clock_time TIME NOT NULL,
-        credential TEXT NULL,
-        run_date DATE NULL,
-        attempts TINYINT UNSIGNED NOT NULL DEFAULT 0
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    db()->exec('CREATE TABLE IF NOT EXISTS run_logs (
-        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        participant VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-        status VARCHAR(16) NOT NULL,
-        message VARCHAR(500) NOT NULL,
-        created_at DATETIME NOT NULL,
-        INDEX (participant, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-}
-
 /** @return array{0:string,1:string} status riwayat dan pesannya */
 function outcome(string $state): array
 {
@@ -65,9 +44,10 @@ function runAuto(callable $clientFactory): void
         AND (run_date IS NULL OR run_date<>?)', [date('H:i:s'), $today])->fetchAll();
     foreach ($due as $user) {
         $owner = $user['participant'];
+        if (date('Y-m-d') !== $today || date('H:i') > '20:00') break;
         // Klaim dulu supaya dua cron yang tumpang tindih tidak mengirim dua kali.
-        $claim = query('UPDATE users SET run_date=? WHERE participant=? AND (run_date IS NULL OR run_date<>?)',
-            [$today, $owner, $today]);
+        $claim = query('UPDATE users SET run_date=? WHERE participant=? AND auto_absen=1 AND credential=? AND clock_time<=? AND (run_date IS NULL OR run_date<>?)',
+            [$today, $owner, $user['credential'], date('H:i:s'), $today]);
         if ($claim->rowCount() !== 1) continue;
         try {
             $client = $clientFactory();
@@ -87,9 +67,18 @@ function runAuto(callable $clientFactory): void
         }
         [$status, $message] = outcome($state);
         // Gagal sebelum terkirim aman diulang, maksimal 3 kali sehari.
-        $attempts = (int)query('SELECT COUNT(*) FROM run_logs WHERE participant=? AND status=? AND created_at>=?',
-            [$owner, 'FAILED', "$today 00:00:00"])->fetchColumn();
-        if ($state === 'failed' && $attempts < 2) query('UPDATE users SET run_date=NULL WHERE participant=?', [$owner]);
-        recordRun($owner, $status, $message);
+        db()->beginTransaction();
+        try {
+            recordRun($owner, $status, 'Otomatis: ' . $message);
+            if ($state === 'failed') {
+                query('UPDATE users SET run_date=NULL WHERE participant=? AND run_date=? AND
+                    (SELECT COUNT(*) FROM run_logs WHERE participant=? AND message=? AND created_at>=?) < 3',
+                    [$owner, $today, $owner, 'Otomatis: ' . $message, "$today 00:00:00"]);
+            }
+            db()->commit();
+        } catch (Throwable $e) {
+            db()->rollBack();
+            throw $e;
+        }
     }
 }
