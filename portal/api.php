@@ -176,7 +176,7 @@ function handleApi(string $endpoint): never
         // Header khusus tidak bisa dikirim lintas situs tanpa izin CORS: pelindung CSRF.
         if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') respond(['status'=>false, 'message'=>'Permintaan ditolak.'], 403);
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-        if (in_array($endpoint, ['login','logout','logout_all','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
+        if (in_array($endpoint, ['login','logout','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
         $input = $post ? json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true) : [];
         if (!is_array($input)) respond(['status'=>false, 'message'=>'JSON tidak valid.'], 400);
 
@@ -211,11 +211,6 @@ function handleApi(string $endpoint): never
             case 'leave':
                 if ($post) changeLeave($owner, $input);
                 respond(['status'=>true, 'dates'=>leaveDates($owner)]);
-
-            case 'logout_all':
-                query('DELETE FROM participant_sessions WHERE participant=?', [$owner]);
-                setAuthCookie('', 1);
-                respond(['status'=>true]);
 
             case 'status':
                 $hub = connectHub($owner, $username, $password);

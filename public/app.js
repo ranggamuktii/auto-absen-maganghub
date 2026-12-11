@@ -318,10 +318,6 @@ $('#cal-g').addEventListener('click',e=>{
 });
 $('#lv-add').onclick=e=>{if(pickA)sendLeave({action:'add',from:pickA,to:pickB||pickA},'Tanggal izin tersimpan.',e.currentTarget)};
 drawCal();
-$('#out-all').onclick=async()=>{
-  if(!await ask({title:'Keluar dari semua perangkat?',body:'Semua sesi login akun ini diakhiri, termasuk perangkat ini. Absen otomatis tetap berjalan.',ok:'Keluar semua',icon:'logout'}))return;
-  if(auth&&!auth.is_local_bypass){try{await api('logout_all',{method:'POST',body:'{}'})}catch(e){if(e.code!==401)toast('Gagal keluar. Coba lagi.','err');return}}
-  clear();login();toast('Semua sesi sudah diakhiri.')};
 
 /* Status, level, riwayat */
 function status(){
