@@ -19,7 +19,7 @@ let auth=null,saved=null,logs=[];
 const ic=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-let demoLeave=[],leave=[];
+let demoLeave=[],leave=[],calMonth='',pickA='',pickB='';
 const addDay=d=>new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10);
 const todayWIB=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date());
 const api=(ep,o={})=>{
@@ -208,7 +208,7 @@ function prof(p){
 }
 function dash(u,p){hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
 function login(m){$('#vd').hidden=true;$('#vl').hidden=false;setErr(m);$('#lp').value='';pills();if (!matchMedia('(max-width: 640px)').matches) $('#lu').focus()}
-function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;showLeave([]);localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
+function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;calMonth=pickA=pickB='';showLeave([]);localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
 function expire(){clear();login('Sesi berakhir. Silakan masuk kembali.')}
 
 $('#fl').addEventListener('submit',e=>{
@@ -274,22 +274,50 @@ function showLeave(dates){
     b.onclick=()=>sendLeave({action:'remove',date:d},'Tanggal izin dihapus.',b);
     box.append(b)});
   $('#lv-today').disabled=leave.includes(today);
-  $('#lv-from').min=$('#lv-to').min=today;
+  drawCal();
   nextRun();
 }
 function loadLeave(){const account=auth;api('leave').then(r=>{if(auth===account)showLeave(r.dates)}).catch(e=>{if(e.code!==401&&auth===account)toast('Daftar izin belum bisa dimuat.','err')})}
 async function sendLeave(body,ok,b){
   b.disabled=true;
-  try{const r=await api('leave',{method:'POST',body:JSON.stringify(body)});b.disabled=false;showLeave(r.dates);toast(ok)}
+  try{const r=await api('leave',{method:'POST',body:JSON.stringify(body)});b.disabled=false;if(body.action==='add')pickA=pickB='';showLeave(r.dates);toast(ok)}
   catch(e){b.disabled=false;if(e.code!==401)toast(e.message||'Gagal menyimpan izin.','err')}
 }
 $('#lv-today').onclick=e=>{const d=todayWIB();sendLeave({action:'add',from:d,to:d},'Bot tidak akan absen hari ini.',e.currentTarget)};
-$('#lv-add').onclick=e=>{
-  const from=$('#lv-from').value,to=$('#lv-to').value||from;
-  if(!from){toast('Pilih tanggal mulai.','err');$('#lv-from').focus();return}
-  if(to<from){toast('Tanggal akhir sebelum tanggal mulai.','err');return}
-  sendLeave({action:'add',from,to},'Tanggal izin tersimpan.',e.currentTarget);
-};
+/* Kalender izin: ketuk tanggal mulai, lalu (opsional) tanggal akhir */
+const fmtDay=(d,o)=>new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{...o,timeZone:'UTC'});
+const plusDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+function drawCal(){
+  const today=todayWIB(),max=plusDays(today,180),end=pickB||pickA;
+  if(!calMonth)calMonth=today.slice(0,7);
+  const first=new Date(calMonth+'-01T00:00:00Z'),count=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  let h='<span></span>'.repeat((first.getUTCDay()+6)%7);
+  for(let n=1;n<=count;n++){
+    const d=calMonth+'-'+String(n).padStart(2,'0'),wd=(first.getUTCDay()+n-1)%7,isLeave=leave.includes(d),picked=!!pickA&&d>=pickA&&d<=end;
+    const cls=[wd===0||wd===6?'we':'',d===today?'today':'',isLeave?'leave':'',picked?'in':'',d===pickA?'a':'',d===end?'b':''].filter(Boolean).join(' ');
+    h+=`<button type="button" data-d="${d}" class="${cls}" aria-pressed="${picked}" aria-label="${fmtDay(d,{weekday:'long',day:'numeric',month:'long'})}${isLeave?', izin':''}"${d<today||d>max?' disabled':''}><span>${n}</span></button>`;
+  }
+  $('#cal-g').innerHTML=h;
+  $('#cal-title').textContent=fmtDay(calMonth+'-01',{month:'long',year:'numeric'});
+  $('#cal-prev').disabled=calMonth<=today.slice(0,7);
+  $('#cal-next').disabled=calMonth>=max.slice(0,7);
+  const add=$('#lv-add'),short={day:'numeric',month:'short'};
+  add.disabled=!pickA;
+  add.textContent=!pickA?'Pilih tanggal di kalender':end===pickA?'Izin pada '+fmtDay(pickA,short):`Izin ${fmtDay(pickA,short)} – ${fmtDay(end,short)} (${(Date.parse(end)-Date.parse(pickA))/864e5+1} hari)`;
+}
+function moveMonth(step){const d=new Date(calMonth+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+step);calMonth=d.toISOString().slice(0,7);drawCal()}
+$('#cal-prev').onclick=()=>moveMonth(-1);
+$('#cal-next').onclick=()=>moveMonth(1);
+$('#cal-g').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset.d;
+  if(pickA&&!pickB&&d===pickA)pickA='';
+  else if(!pickA||pickB||d<pickA){pickA=d;pickB=''}
+  else if(d>plusDays(pickA,30))toast('Maksimal 31 hari sekali tambah.','info');
+  else pickB=d;
+  drawCal();$(`#cal-g [data-d="${d}"]`).focus({preventScroll:true});
+});
+$('#lv-add').onclick=e=>{if(pickA)sendLeave({action:'add',from:pickA,to:pickB||pickA},'Tanggal izin tersimpan.',e.currentTarget)};
+drawCal();
 $('#out-all').onclick=async()=>{
   if(!await ask({title:'Keluar dari semua perangkat?',body:'Semua sesi login akun ini diakhiri, termasuk perangkat ini. Absen otomatis tetap berjalan.',ok:'Keluar semua',icon:'logout'}))return;
   if(auth&&!auth.is_local_bypass){try{await api('logout_all',{method:'POST',body:'{}'})}catch(e){if(e.code!==401)toast('Gagal keluar. Coba lagi.','err');return}}
