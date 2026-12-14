@@ -138,6 +138,19 @@ try {
     for ($i=0; $i<8; $i++) limitLogin('127.0.0.1','alice');
     refused(fn()=>limitLogin('127.0.0.1','alice'));
 
+    // Hapus akun: semua data milik peserta hilang, milik orang lain tetap.
+    changeLeave('carol', ['action'=>'add','from'=>$day,'to'=>$day]);
+    deleteAccount('carol', 'carol');
+    check(leaveDates('carol') === [], 'Leave deleted.');
+    createSession('erin','erin','example',time()+3600);
+    query("INSERT INTO users (participant,settings,auto_absen,clock_time,credential) VALUES ('erin','{}',1,'08:00','fixture')");
+    recordRun('erin','SUCCESS','x');
+    deleteAccount('erin','erin');
+    foreach (['users','participant_sessions','reports','run_logs','leave_days','legacy_attendance'] as $table) {
+        check((int)query("SELECT COUNT(*) FROM $table WHERE participant='erin'")->fetchColumn() === 0, "Deleted from $table.");
+    }
+    check((int)query("SELECT COUNT(*) FROM reports WHERE participant='bob'")->fetchColumn() === 1,'Other participant kept.');
+
     // Place a due fixture independently of the current hour and exercise overlapping workers.
     $due = query("SELECT * FROM reports WHERE participant='alice' AND work_date=?",[$third])->fetch();
     $due['work_date'] = $today;

@@ -170,13 +170,30 @@ function changeLeave(string $owner, array $input): void
     }
 }
 
+// Menghapus semua data peserta di portal. Data di MagangHub tidak disentuh.
+function deleteAccount(string $owner, string $username): void
+{
+    db()->beginTransaction();
+    try {
+        foreach (['users','participant_sessions','reports','run_logs','leave_days'] as $table) {
+            query("DELETE FROM $table WHERE participant=?", [$owner]);
+        }
+        // Riwayat lama yang belum tertaut dicocokkan lewat username, supaya tidak terimpor lagi.
+        query('DELETE FROM legacy_attendance WHERE participant=? OR (participant IS NULL AND username=?)', [$owner, $username]);
+        db()->commit();
+    } catch (Throwable $e) {
+        db()->rollBack();
+        throw $e;
+    }
+}
+
 function handleApi(string $endpoint): never
 {
     try {
         // Header khusus tidak bisa dikirim lintas situs tanpa izin CORS: pelindung CSRF.
         if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') respond(['status'=>false, 'message'=>'Permintaan ditolak.'], 403);
         $post = $_SERVER['REQUEST_METHOD'] === 'POST';
-        if (in_array($endpoint, ['login','logout','save_settings','trigger'], true) && !$post) respond(['status'=>false], 405);
+        if (in_array($endpoint, ['login','logout','save_settings','trigger','delete_account'], true) && !$post) respond(['status'=>false], 405);
         $input = $post ? json_decode((string)file_get_contents('php://input', false, null, 0, 65536), true) : [];
         if (!is_array($input)) respond(['status'=>false, 'message'=>'JSON tidak valid.'], 400);
 
@@ -208,6 +225,11 @@ function handleApi(string $endpoint): never
 
         [$owner, $username, $password] = currentUser();
         switch ($endpoint) {
+            case 'delete_account':
+                deleteAccount($owner, $username);
+                setAuthCookie('', 1);
+                respond(['status'=>true, 'message'=>'Akun dan data Anda sudah dihapus.']);
+
             case 'leave':
                 if ($post) changeLeave($owner, $input);
                 respond(['status'=>true, 'dates'=>leaveDates($owner)]);

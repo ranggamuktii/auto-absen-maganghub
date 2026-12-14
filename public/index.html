@@ -60,14 +60,14 @@
 </form>
 <button type="button" class="lnk" id="btn-bypass">Coba demo tanpa akun</button>
 </div>
-<p class="lg-foot"><svg class="ic" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-shield"/></svg> Data hanya dipakai untuk mengirim presensi Anda.</p>
+<p class="lg-foot"><svg class="ic" style="width:14px;height:14px;vertical-align:-2px"><use href="#i-shield"/></svg> Layanan tidak resmi, bukan milik Kemnaker.<br><button type="button" class="lnk pv-open">Bagaimana data saya disimpan?</button></p>
 </main>
 
 <!-- DASHBOARD -->
 <div id="vd" hidden>
 <header class="top"><div>
 <div class="brand"><img src="maganghub-logo.png" width="32" height="32" alt=""><span>Auto Absen <span>MagangHub</span></span></div>
-<div class="tr"><span class="nm" id="nm"></span><button class="ib" id="help" aria-label="Tutorial"><svg class="ic"><use href="#i-help"/></svg></button><button type="button" class="tsw" role="switch" aria-checked="false" aria-label="Mode malam"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg></button><span class="av" id="av">?</span><button class="ib" id="out" aria-label="Keluar"><svg class="ic"><use href="#i-logout"/></svg></button></div>
+<div class="tr"><span class="nm" id="nm"></span><button class="ib" id="help" aria-label="Tutorial"><svg class="ic"><use href="#i-help"/></svg></button><button type="button" class="tsw" role="switch" aria-checked="false" aria-label="Mode malam"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg></button><div class="um"><button type="button" class="av" id="av" aria-label="Menu akun" aria-expanded="false" aria-controls="um">?</button><div class="um-m" id="um" hidden><button type="button" class="pv-open">Privasi &amp; keamanan</button><button type="button" class="danger" id="del">Hapus akun &amp; data saya</button></div></div><button class="ib" id="out" aria-label="Keluar"><svg class="ic"><use href="#i-logout"/></svg></button></div>
 </div><i class="pg" id="pg"></i></header>
 
 <div class="shell">
@@ -168,6 +168,25 @@
 <div class="dh"><span class="tile"><svg class="ic"><use id="dgi" href="#i-send"/></svg></span><h3 id="dtt"></h3></div>
 <p id="dbd" style="color:var(--mut)"></p>
 <footer><button value="alt" class="btn gho" id="dalt" hidden></button><button value="cancel" class="btn gho" id="dc">Batal</button><button value="ok" class="btn pri" id="dok">Lanjutkan</button></footer>
+</form></dialog>
+
+<dialog id="pv" aria-labelledby="pv-t"><form method="dialog">
+<div class="dh"><span class="tile"><svg class="ic"><use href="#i-shield"/></svg></span><h3 id="pv-t">Privasi &amp; keamanan</h3></div>
+<p>Auto Absen adalah layanan <b>tidak resmi</b> dan tidak berafiliasi dengan Kemnaker atau MagangHub.</p>
+<h4>Yang disimpan di server</h4>
+<ul>
+<li>Email/username dan kata sandi SIAPkerja, dalam bentuk terenkripsi (AES-256-GCM). Disimpan selama sesi masuk (8 jam, atau 30 hari bila "Ingat saya"), dan selama absen otomatis aktif.</li>
+<li>Lokasi, catatan harian, tanggal jeda, dan riwayat pengiriman.</li>
+</ul>
+<h4>Yang perlu Anda tahu</h4>
+<ul>
+<li>Server harus bisa membuka kata sandi untuk masuk atas nama Anda. Enkripsi mengurangi risiko, tetapi tidak menghilangkannya.</li>
+<li>Keluar tidak mematikan absen otomatis. Matikan dulu di Pengaturan, atau hapus akun.</li>
+<li>Anda tetap bertanggung jawab atas kebenaran presensi dan laporan yang dikirim.</li>
+</ul>
+<h4>Menghapus data</h4>
+<p>Masuk, ketuk foto profil, lalu pilih <b>Hapus akun &amp; data saya</b>. Presensi yang sudah terkirim ke MagangHub tidak ikut terhapus.</p>
+<footer><button class="btn pri">Mengerti</button></footer>
 </form></dialog>
 
 <div class="toasts" id="ts" aria-live="polite"></div><div class="net" id="net" role="status" hidden>Anda sedang offline. Perubahan akan gagal sampai koneksi kembali.</div>

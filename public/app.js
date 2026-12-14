@@ -208,7 +208,7 @@ function prof(p){
 }
 function dash(u,p){hero('','Memeriksa status…','');$('#ph').innerHTML=skel(3);$('#vl').hidden=true;$('#vd').hidden=false;$('#nm').textContent=u;$('#av').textContent=(u||'?')[0].toUpperCase();prof(p);status();requestAnimationFrame(reveal);setTimeout(()=>{try{if(!localStorage.getItem('agenda.tour'))window.startTour()}catch{}},1200)}
 function login(m){$('#vd').hidden=true;$('#vl').hidden=false;setErr(m);$('#lp').value='';pills();if (!matchMedia('(max-width: 640px)').matches) $('#lu').focus()}
-function clear(){if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;calMonth=pickA=pickB='';showLeave([]);localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
+function clear(){$('#um').hidden=true;$('#av').setAttribute('aria-expanded','false');if(auth)localStorage.removeItem('agenda.last.'+auth.username);auth=null;calMonth=pickA=pickB='';showLeave([]);localStorage.removeItem(AK);sessionStorage.removeItem(AK);$('#fs').reset();saved=null;logs=[];hero('','Memeriksa status…','');$('#av').textContent='?';$('#nm').textContent='';$('#sv').dataset.d=0;const b=$('#run');if(b){b.disabled=false;b.innerHTML=ic('send')+'<span>Absen sekarang</span>';b.title=''}}
 function expire(){clear();login('Sesi berakhir. Silakan masuk kembali.')}
 
 $('#fl').addEventListener('submit',e=>{
@@ -261,6 +261,25 @@ $('#out').onclick=async()=>{
   }
   if(auth&&!auth.is_local_bypass){try{await api('logout',{method:'POST',body:'{}'})}catch(e){if(e.code!==401){toast('Gagal keluar. Coba lagi.','err');return}}}
   clear();login();toast('Anda sudah keluar.')};
+
+/* Menu akun, privasi, hapus akun */
+const um=$('#um'),av=$('#av'),pv=$('#pv');
+const menu=on=>{um.hidden=!on;av.setAttribute('aria-expanded',String(on))};
+av.onclick=()=>menu(um.hidden);
+document.addEventListener('click',e=>{if(!um.hidden&&!e.target.closest('.um'))menu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!um.hidden){menu(false);av.focus()}});
+$$('.pv-open').forEach(b=>b.onclick=()=>{menu(false);pv.showModal()});
+pv.onclick=e=>{if(e.target===pv)pv.close()};
+$('#del').onclick=async()=>{
+  menu(false);
+  if(!await ask({title:'Hapus akun & data?',body:'Kata sandi tersimpan, pengaturan, jadwal otomatis, tanggal jeda, dan riwayat di Auto Absen dihapus permanen. Data di MagangHub tidak berubah.',ok:'Hapus permanen',icon:'alert'}))return;
+  const demo=!!(auth&&auth.is_local_bypass),name=auth&&auth.username;
+  if(!demo){
+    try{await api('delete_account',{method:'POST',body:'{}'})}catch(e){if(e.code!==401)toast('Gagal menghapus akun. Data belum dihapus.','err');return}
+    clearDraft();
+    try{localStorage.setItem(SK,JSON.stringify(JSON.parse(localStorage.getItem(SK)||'[]').filter(u=>u!==name)))}catch{}
+  }
+  clear();login();toast(demo?'Mode demo: tidak ada data yang dihapus.':'Akun dan data Anda sudah dihapus.')};
 
 /* Jeda: tanggal yang dilewati bot (izin, cuti, sakit) */
 function showLeave(dates){
