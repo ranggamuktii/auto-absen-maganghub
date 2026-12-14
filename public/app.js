@@ -262,29 +262,31 @@ $('#out').onclick=async()=>{
   if(auth&&!auth.is_local_bypass){try{await api('logout',{method:'POST',body:'{}'})}catch(e){if(e.code!==401){toast('Gagal keluar. Coba lagi.','err');return}}}
   clear();login();toast('Anda sudah keluar.')};
 
-/* Izin: tanggal yang dilewati bot */
+/* Jeda: tanggal yang dilewati bot (izin, cuti, sakit) */
 function showLeave(dates){
   leave=dates||[];
-  const box=$('#lv-list'),today=todayWIB();
+  const box=$('#lv-list');
   box.textContent='';
   leave.forEach(d=>{
     const b=document.createElement('button');b.type='button';b.className='chip';
     b.textContent=new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})+' ×';
-    b.setAttribute('aria-label','Hapus izin '+d);
-    b.onclick=()=>sendLeave({action:'remove',date:d},'Tanggal izin dihapus.',b);
+    b.setAttribute('aria-label','Hapus jeda '+fmtDay(d,{weekday:'long',day:'numeric',month:'long'}));
+    b.onclick=()=>removeLeave(d,b);
     box.append(b)});
-  $('#lv-today').disabled=leave.includes(today);
   drawCal();
   nextRun();
 }
-function loadLeave(){const account=auth;api('leave').then(r=>{if(auth===account)showLeave(r.dates)}).catch(e=>{if(e.code!==401&&auth===account)toast('Daftar izin belum bisa dimuat.','err')})}
+function loadLeave(){const account=auth;api('leave').then(r=>{if(auth===account)showLeave(r.dates)}).catch(e=>{if(e.code!==401&&auth===account)toast('Daftar jeda absen belum bisa dimuat.','err')})}
 async function sendLeave(body,ok,b){
   b.disabled=true;
   try{const r=await api('leave',{method:'POST',body:JSON.stringify(body)});b.disabled=false;if(body.action==='add')pickA=pickB='';showLeave(r.dates);toast(ok)}
-  catch(e){b.disabled=false;if(e.code!==401)toast(e.message||'Gagal menyimpan izin.','err')}
+  catch(e){b.disabled=false;if(e.code!==401)toast(e.message||'Gagal menyimpan jeda absen.','err')}
 }
-$('#lv-today').onclick=e=>{const d=todayWIB();sendLeave({action:'add',from:d,to:d},'Bot tidak akan absen hari ini.',e.currentTarget)};
-/* Kalender izin: ketuk tanggal mulai, lalu (opsional) tanggal akhir */
+async function removeLeave(d,b){
+  const extra=d===todayWIB()?' Kalau jam bot hari ini sudah lewat, pakai tombol Absen sekarang.':'';
+  if(await ask({title:'Aktifkan absen lagi?',body:`Bot akan kembali mengirim presensi pada ${fmtDay(d,{weekday:'long',day:'numeric',month:'long'})}.${extra}`,ok:'Aktifkan',icon:'repeat'}))sendLeave({action:'remove',date:d},'Jeda dihapus.',b);
+}
+/* Kalender jeda: ketuk tanggal mulai, lalu (opsional) tanggal akhir */
 const fmtDay=(d,o)=>new Date(d+'T00:00:00Z').toLocaleDateString('id-ID',{...o,timeZone:'UTC'});
 const plusDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 function drawCal(){
@@ -295,7 +297,7 @@ function drawCal(){
   for(let n=1;n<=count;n++){
     const d=calMonth+'-'+String(n).padStart(2,'0'),wd=(first.getUTCDay()+n-1)%7,isLeave=leave.includes(d),picked=!!pickA&&d>=pickA&&d<=end;
     const cls=[wd===0||wd===6?'we':'',d===today?'today':'',isLeave?'leave':'',picked?'in':'',d===pickA?'a':'',d===end?'b':''].filter(Boolean).join(' ');
-    h+=`<button type="button" data-d="${d}" class="${cls}" aria-pressed="${picked}" aria-label="${fmtDay(d,{weekday:'long',day:'numeric',month:'long'})}${isLeave?', izin':''}"${d<today||d>max?' disabled':''}><span>${n}</span></button>`;
+    h+=`<button type="button" data-d="${d}" class="${cls}" aria-pressed="${picked}" aria-label="${fmtDay(d,{weekday:'long',day:'numeric',month:'long'})}${isLeave?', dijeda':''}"${d<today||d>max?' disabled':''}><span>${n}</span></button>`;
   }
   $('#cal-g').innerHTML=h;
   $('#cal-title').textContent=fmtDay(calMonth+'-01',{month:'long',year:'numeric'});
@@ -303,7 +305,7 @@ function drawCal(){
   $('#cal-next').disabled=calMonth>=max.slice(0,7);
   const add=$('#lv-add'),short={day:'numeric',month:'short'};
   add.disabled=!pickA;
-  add.textContent=!pickA?'Pilih tanggal di kalender':end===pickA?'Izin pada '+fmtDay(pickA,short):`Izin ${fmtDay(pickA,short)} – ${fmtDay(end,short)} (${(Date.parse(end)-Date.parse(pickA))/864e5+1} hari)`;
+  add.textContent=!pickA?'Pilih tanggal di kalender':end===pickA?'Jangan absen pada '+fmtDay(pickA,short):`Jangan absen ${fmtDay(pickA,short)} – ${fmtDay(end,short)} (${(Date.parse(end)-Date.parse(pickA))/864e5+1} hari)`;
 }
 function moveMonth(step){const d=new Date(calMonth+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+step);calMonth=d.toISOString().slice(0,7);drawCal()}
 $('#cal-prev').onclick=()=>moveMonth(-1);
@@ -316,7 +318,7 @@ $('#cal-g').addEventListener('click',e=>{
   else pickB=d;
   drawCal();$(`#cal-g [data-d="${d}"]`).focus({preventScroll:true});
 });
-$('#lv-add').onclick=e=>{if(pickA)sendLeave({action:'add',from:pickA,to:pickB||pickA},'Tanggal izin tersimpan.',e.currentTarget)};
+$('#lv-add').onclick=e=>{if(pickA)sendLeave({action:'add',from:pickA,to:pickB||pickA},'Tersimpan. Bot tidak akan absen pada tanggal itu.',e.currentTarget)};
 drawCal();
 
 /* Status, level, riwayat */
@@ -538,7 +540,8 @@ $('#fs').addEventListener('submit',e=>{
 $('#run').onclick=async()=>{
   if($('#run').disabled)return;
   const d=data();if(!d)return;
-  if(!await ask({title:'Kirim presensi sekarang?',body:`Lokasi: ${d.location} (${d.latitude}, ${d.longitude}). Data pada form saat ini yang akan dikirim.`,ok:'Kirim presensi'}))return;
+  const paused=leave.includes(todayWIB()),info=`Lokasi: ${d.location} (${d.latitude}, ${d.longitude}). Data pada form saat ini yang akan dikirim.`;
+  if(!await ask(paused?{title:'Hari ini Anda jeda. Tetap absen?',body:'Hari ini ditandai untuk tidak absen (izin, cuti, atau sakit). '+info,ok:'Tetap kirim',icon:'skip'}:{title:'Kirim presensi sekarang?',body:info,ok:'Kirim presensi'}))return;
   const b=$('#run');busy(b,true,'Mengirim…');
   api('trigger',{method:'POST',body:JSON.stringify(d)}).then(r=>{toast(r.message||'Absen berhasil diproses.');burst()})
     .catch(err=>{if(err.code===401)return;toast(err.message||'Gagal menjalankan presensi.','err')})
